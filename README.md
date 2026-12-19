@@ -18,6 +18,7 @@ and data needed to regenerate every empirical result reported in the article.
 | --- | --- |
 | `tmle_nhefs_example.R` | R analysis with the `tmle` package and Super Learner |
 | `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
+| `simulation_double_robustness.R` | Monte Carlo simulation of TMLE double robustness |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
