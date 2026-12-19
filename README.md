@@ -76,7 +76,7 @@ one confounder):
 
 | Scenario | Bias | 95% coverage |
 | --- | --- | --- |
-| Q correct, g correct | ≈ 0 | 0.94 |
+| Q correct, g correct | ≈ 0 | 0.96 |
 | Q correct, g misspecified | ≈ 0 | 0.93 |
 | Q misspecified, g correct | ≈ 0 | 0.98 |
 | Q misspecified, g misspecified | 0.71 | 0.00 |

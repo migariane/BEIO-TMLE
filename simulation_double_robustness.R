@@ -58,12 +58,14 @@ generate_data <- function(n) {
 
 # 2. Population ATE (truth), independent of the estimator ---------------------
 # G-computation over a very large population: ATE = E[Y(1)] - E[Y(0)].
+# The same eps is shared by both potential outcomes (same individual).
 compute_population_ate <- function(n_pop = N_POP) {
   W1 <- rnorm(n_pop)
   W2 <- rnorm(n_pop)
-  Y1 <- 1 + 2 * 1 + W1 + W2 + rnorm(n_pop)   # Y under A = 1
-  Y0 <- 1 + 2 * 0 + W1 + W2 + rnorm(n_pop)   # Y under A = 0
-  mean(Y1) - mean(Y0)
+  eps <- rnorm(n_pop)
+  Y1 <- 1 + 2 * 1 + W1 + W2 + eps   # Y under A = 1
+  Y0 <- 1 + 2 * 0 + W1 + W2 + eps   # Y under A = 0 (same eps)
+  mean(Y1 - Y0)
 }
 
 # 3. Estimator: manual TMLE (continuous outcome) ------------------------------
