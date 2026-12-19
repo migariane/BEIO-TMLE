@@ -68,16 +68,17 @@ implementations, matching the article.
 
 ## Simulation
 
-`simulation_double_robustness.R` runs a small Monte Carlo study (n = 1000,
-B = 500 replications) with a known ATE of 2, estimated by TMLE under four
-combinations of nuisance-model specification (Q and g each correct, or
-misspecified by dropping one confounder):
+`simulation_double_robustness.R` runs a Monte Carlo study (n = 1000,
+B = 1000 replications) with a population ATE of 2 (computed by g-computation
+over a population of 10⁶), estimated by TMLE under four combinations of
+nuisance-model specification (Q and g each correct, or misspecified by dropping
+one confounder):
 
 | Scenario | Bias | 95% coverage |
 | --- | --- | --- |
-| Q correct, g correct | ≈ 0 | 0.97 |
+| Q correct, g correct | ≈ 0 | 0.94 |
 | Q correct, g misspecified | ≈ 0 | 0.93 |
-| Q misspecified, g correct | ≈ 0 | 0.99 |
+| Q misspecified, g correct | ≈ 0 | 0.98 |
 | Q misspecified, g misspecified | 0.71 | 0.00 |
 
 The bias stays at zero whenever at least one of the two models is correct, and
