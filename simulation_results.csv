@@ -1,0 +1,5 @@
+"scenario","mean_ATE","bias","MC_SD","MC_SE","mean_SE","coverage_95"
+"Q correct, g correct",2.0581,0.0581,0.0582,0.026,0.0789,1
+"Q correct, g misspecified",2.0258,0.0258,0.0575,0.0257,0.0679,1
+"Q misspecified, g correct",2.0522,0.0522,0.0854,0.0382,0.1472,1
+"Q misspecified, g misspecified",2.5998,0.5998,0.073,0.0326,0.0923,0

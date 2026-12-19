@@ -19,6 +19,8 @@ and data needed to regenerate every empirical result reported in the article.
 | `tmle_nhefs_example.R` | R analysis with the `tmle` package and Super Learner |
 | `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
 | `simulation_double_robustness.R` | Monte Carlo simulation of TMLE double robustness |
+| `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
+| `simulation_results.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
@@ -52,11 +54,37 @@ Stata:
 do eltmle_nhefs.do
 ```
 
+Simulation:
+
+```r
+source("simulation_double_robustness.R")
+```
+
 ## Main result
 
 The average treatment effect (ATE) of quitting smoking on weight change is
 approximately **3.4 kg** (95% CI 2.4–4.3 kg) across the R and Stata
 implementations, matching the article.
+
+## Simulation
+
+`simulation_double_robustness.R` runs a small Monte Carlo study (n = 1000,
+B = 500 replications) with a known ATE of 2, estimated by TMLE under four
+combinations of nuisance-model specification (Q and g each correct, or
+misspecified by dropping one confounder):
+
+| Scenario | Bias | 95% coverage |
+| --- | --- | --- |
+| Q correct, g correct | ≈ 0 | 0.97 |
+| Q correct, g misspecified | ≈ 0 | 0.93 |
+| Q misspecified, g correct | ≈ 0 | 0.99 |
+| Q misspecified, g misspecified | 0.71 | 0.00 |
+
+The bias stays at zero whenever at least one of the two models is correct, and
+the estimator only breaks when both are wrong — the numerical counterpart of the
+vanishing perturbation-interaction term.
+
+![Double robustness of TMLE](simulation_double_robustness.pdf)
 
 ## License
 
