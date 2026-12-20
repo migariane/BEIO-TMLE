@@ -14,7 +14,9 @@
 # Usage: Rscript simulation_double_robustness.R
 # =============================================================================
 
-# 0. Setup --------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 1. Setup
+# ---------------------------------------------------------------------------
 suppressMessages(library(ggplot2))
 suppressMessages(library(dplyr))
 
@@ -45,7 +47,9 @@ theme_custom <- function(base_size = 14) {
     )
 }
 
-# 1. Data-generating process --------------------------------------------------
+# ---------------------------------------------------------------------------
+# 2. Data-generating process
+# ---------------------------------------------------------------------------
 generate_data <- function(n) {
   W1 <- rnorm(n)
   W2 <- rnorm(n)
@@ -54,7 +58,9 @@ generate_data <- function(n) {
   data.frame(W1 = W1, W2 = W2, A = A, Y = Y)
 }
 
-# 2. Population ATE (truth), independent of the estimator ---------------------
+# ---------------------------------------------------------------------------
+# 3. Population ATE (truth), independent of the estimator
+# ---------------------------------------------------------------------------
 # G-computation over a very large population: ATE = E[Y(1)] - E[Y(0)].
 # The same eps is shared by both potential outcomes (same individual).
 compute_population_ate <- function(n_pop = N_POP) {
@@ -66,7 +72,9 @@ compute_population_ate <- function(n_pop = N_POP) {
   mean(Y1 - Y0)
 }
 
-# 3. Estimator: manual TMLE (continuous outcome) ------------------------------
+# ---------------------------------------------------------------------------
+# 4. Estimator: manual TMLE (continuous outcome)
+# ---------------------------------------------------------------------------
 # Q_correct / g_correct: use (W1, W2) or drop W2 from that model.
 estimate_ate_tmle <- function(d, Q_correct, g_correct) {
   W  <- d[, c("W1", "W2")]
@@ -110,7 +118,9 @@ estimate_ate_tmle <- function(d, Q_correct, g_correct) {
     converged = as.integer(is.finite(eps) && is.finite(psi) && is.finite(se)))
 }
 
-# 4. Run ----------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 5. Run
+# ---------------------------------------------------------------------------
 pop_ate <- compute_population_ate()
 
 scenarios <- data.frame(
@@ -136,7 +146,9 @@ for (s in seq_len(nrow(scenarios))) {
 raw_df <- as.data.frame(do.call(rbind, raw))
 raw_df$scenario <- scenarios$name[raw_df$scenario]
 
-# 5. Summarise ----------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 6. Summarise
+# ---------------------------------------------------------------------------
 summ <- raw_df %>%
   group_by(scenario) %>%
   summarise(
@@ -165,7 +177,9 @@ saveRDS(list(pop_ate = pop_ate, raw = raw_df, summary = summ),
         file = file.path(out_dir, "simulation_raw.rds"))
 write.csv(summ, file = file.path(out_dir, "simulation_summary.csv"), row.names = FALSE)
 
-# 6. Figure -------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 7. Figure
+# ---------------------------------------------------------------------------
 scenario_lab <- c("Q correct, g correct"          = "Q correct\ng correct",
                   "Q correct, g misspecified"     = "Q correct\ng wrong",
                   "Q misspecified, g correct"     = "Q wrong\ng correct",
