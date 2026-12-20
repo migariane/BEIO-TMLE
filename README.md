@@ -19,7 +19,10 @@ This repository has the code and data to reproduce every result in the article.
 | `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
 | `simulation_double_robustness.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
-| `simulation_results.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
+| `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
+| `paper/arXiv_TMLE.tex`, `paper/arXiv_TMLE.bib` | LaTeX source and bibliography of the article |
+| `paper/arXiv_TMLE.pdf` | Compiled article |
+| `paper/eltmle_bal.pdf`, `paper/simulation_double_robustness.pdf` | Figures used in the article |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
