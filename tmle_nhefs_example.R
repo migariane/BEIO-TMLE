@@ -3,8 +3,9 @@
 #  (ATE) of smoking cessation (qsmk) on weight change (wt82_71), NHEFS.
 #
 #  Replication code for the article:
-#  "Understanding the mathematics behind double robustness: a tutorial on
-#   targeted maximum likelihood estimation and Super Learner with R and Stata".
+#  "The mathematics behind targeted maximum likelihood estimation for
+#   epidemiological research: double robustness, Super Learner and relative
+#   effect measures with R and Stata".
 #  Miguel Angel Luque-Fernandez.
 #
 #  Data: causaldata::nhefs_complete (NHANES I Epidemiologic Follow-up Study).

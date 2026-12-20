@@ -2,8 +2,9 @@
 
 Replication code for the article
 
-> **Understanding the mathematics behind double robustness: a tutorial on
-> targeted maximum likelihood estimation and Super Learner with R and Stata**
+> **The mathematics behind targeted maximum likelihood estimation for
+> epidemiological research: double robustness, Super Learner and relative
+> effect measures with R and Stata**
 
 by Miguel Ángel Luque-Fernández (Universidad de Granada).
 
