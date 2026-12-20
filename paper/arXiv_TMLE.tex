@@ -1,0 +1,1212 @@
+% ============================================================================
+%  The mathematics behind targeted maximum likelihood estimation for
+%  epidemiological research: double robustness, Super Learner and relative
+%  effect measures with R and Stata.
+%  Preprint for arXiv (not peer-reviewed).
+%  Compile: pdflatex + bibtex + pdflatex + pdflatex
+% ============================================================================
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[round]{natbib}
+\usepackage[hidelinks,pdfauthor={Miguel Angel Luque-Fernandez},pdftitle={The mathematics behind targeted maximum likelihood estimation for epidemiological research}]{hyperref}
+\usepackage{xurl}
+\usepackage{longtable}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{junior}[1][]{enhanced,breakable,colback=codebg,colframe=codekeyword,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,title={Note for junior statisticians and epidemiologists},#1}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}[section]
+\newtheorem{result}{Result}[section]
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+
+% Professional code listings
+\definecolor{codebg}{RGB}{247,249,251}
+\definecolor{codeframe}{RGB}{166,180,196}
+\definecolor{codekeyword}{RGB}{0,84,148}
+\definecolor{codestring}{RGB}{0,128,70}
+\definecolor{codecomment}{RGB}{117,117,117}
+
+\lstdefinelanguage{stata}{
+  morekeywords={net,install,github,from,use,eltmle,clear,set,more,off,replace,label,gen,sum,exit,tmle,tmleglsrf},
+  sensitive=false,
+  morecomment=[l]{//},
+  morestring=[b]"
+}
+
+\lstdefinestyle{Rstyle}{
+  language=R,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\color{codekeyword}\bfseries,
+  stringstyle=\color{codestring},
+  showstringspaces=false,
+  frame=single,
+  framerule=0.5pt,
+  rulecolor=\color{codeframe},
+  rulesepcolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=true,
+  captionpos=b,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.9em,
+  framexleftmargin=0.9em,
+  aboveskip=0.7em,
+  belowskip=0.7em
+}
+
+\lstdefinestyle{StataStyle}{
+  language=stata,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\color{codekeyword}\bfseries,
+  stringstyle=\color{codestring},
+  showstringspaces=false,
+  frame=single,
+  framerule=0.5pt,
+  rulecolor=\color{codeframe},
+  rulesepcolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=true,
+  captionpos=b,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.9em,
+  framexleftmargin=0.9em,
+  aboveskip=0.7em,
+  belowskip=0.7em
+}
+
+\lstdefinestyle{OutputStyle}{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  showstringspaces=false,
+  frame=single,
+  framerule=0.5pt,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=true,
+  captionpos=b,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.9em,
+  framexleftmargin=0.9em,
+  aboveskip=0.7em,
+  belowskip=0.7em
+}
+
+\title{%
+  \large\bfseries The mathematics behind targeted maximum likelihood\\[2pt]
+  estimation for epidemiological research:\\[2pt]
+  double robustness, Super Learner and relative effect measures\\[2pt]
+  with R and Stata}
+\author{Miguel Ángel Luque-Fernández\\[2pt]
+\small Department of Statistics and Operations Research, University of Granada, Spain\\[2pt]
+\small \texttt{mluquefe@ugr.es}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+Targeted maximum likelihood estimation (TMLE) is a doubly robust and locally
+efficient framework for estimating causal effects from observational data, yet
+its mathematical foundations are often opaque to applied epidemiologists. This
+tutorial develops a self-contained mathematical introduction to TMLE from the
+semiparametric-efficiency literature
+\citep{bickel1993efficient,tsiatis2006semiparametric,van2011targeted}, organised
+around four contributions: (i) a derivation of the efficient influence function
+of the average treatment effect and of the targeting (fluctuation) step directly
+from it, with an explicit second-order remainder that makes double robustness
+precise; (ii) an original Monte Carlo simulation illustrating how the bias
+vanishes when at least one nuisance model is correct; (iii) a step-by-step construction of the
+risk-ratio and odds-ratio influence functions and of their log-scale confidence
+intervals, with the mapping of a bounded continuous outcome to $[0,1]$ and back;
+and (iv) a fully
+reproducible applied example estimating the effect of smoking cessation on weight
+change (NHEFS) with the \texttt{tmle} R package and the \texttt{eltmle} Stata
+module, both using Super Learner. The two software implementations agree
+($\mathrm{ATE}\approx 3.3$--$3.4$ kg; $\mathrm{RR}\approx1.08$, $\mathrm{OR}\approx1.16$ on the range-scaled outcome).
+We justify Super Learner as the engine for the nuisance models, assess the
+positivity assumption, and report an E-value sensitivity analysis for unmeasured
+confounding. All code is provided as supplementary material and in a public
+replication repository: \url{https://github.com/migariane/BEIO-TMLE}.
+\end{abstract}
+
+\noindent\textbf{Keywords:} targeted maximum likelihood estimation; causal
+inference; doubly robust estimation; efficient influence function; semiparametric
+efficiency; Super Learner; average treatment effect; sensitivity analysis
+(E-value); NHEFS.
+
+\section{Background}\label{sec:background}
+
+Estimating causal effects from observational data raises a tension that is
+central to modern statistics. The parameter of scientific interest, the
+average effect of a treatment or exposure, depends on complex features of the
+data-generating process: causal effects require modelling both the outcome and
+the treatment-assignment mechanism. These components are increasingly estimated
+with flexible machine-learning methods, which need large samples and whose
+statistical properties resist classical analytic treatment.
+
+Targeted Maximum Likelihood Estimation (TMLE) resolves this tension by
+separating the scientific target from its statistical treatment
+\citep{van2006targeted,van2011targeted}. Instead of building an estimator
+directly from an outcome or treatment model, TMLE builds estimators whose
+asymptotic behaviour is governed by a known \emph{influence function}. Once an
+estimator has the correct influence function, its bias, variance and large-sample
+uncertainty can be characterised through general asymptotic theory, even when
+the nuisance components are estimated with flexible, slow-converging methods
+\citep{kennedy2022semiparametric}.
+
+This tutorial is a self-contained introduction with three ingredients. First, it
+develops the four conceptual pillars underlying TMLE
+(Section~\ref{sec:pillars}). Second, it derives the efficient influence function
+of the average treatment effect, the fluctuation step, and double robustness
+(Section~\ref{sec:tmle}). Third, it justifies the use of Super Learner
+(Section~\ref{sec:sl}) and closes with a fully reproducible application in R and
+Stata (Section~\ref{sec:example}) and an epidemiological interpretation
+(Section~\ref{sec:epi}).
+
+The development is self-contained but deliberately compact. A reader who wishes
+to go deeper will find the canonical treatments in the targeted-learning
+monographs of \citet{van2011targeted,vanderlaan2018targeted}, the semiparametric
+efficiency theory of \citet{bickel1993efficient,tsiatis2006semiparametric}, the
+influence-function foundations of \citet{hampel1974influence}, the efficient
+semiparametric estimation of treatment effects in \citet{hahn1998role}, the
+modern review of \citet{kennedy2022semiparametric}, and the causal-inference
+text of \citet{hernan2020causal}, whose NHEFS teaching example we reuse. This article is meant to be read together with the applied tutorial of
+\citet{luque2018tmle} in \emph{Statistics in Medicine}, which presents TMLE for a
+binary treatment from an epidemiological perspective, step by step and with code.
+Here we keep the same applied orientation but add the mathematical rigour that
+tutorial leaves aside: functionals, influence functions, orthogonality, the
+second-order remainder and the influence functions of the RR and the OR. We also
+give a guide to the logic of the framework. The two papers are complementary and
+neither replaces the other; see also \citet{schuler2017targeted} for an
+introduction aimed at epidemiologists. The theory is grounded in a cross-software
+(R and Stata) example, and the references above point to the formal treatments.
+The analysis is fully reproducible: the complete code (R and Stata) is available
+in a public replication repository
+(\url{https://github.com/migariane/BEIO-TMLE}).
+
+\section{Notation and target parameter}\label{sec:notation}
+
+We observe $n$ independent and identically distributed copies of
+$O=(W,A,Y)$, where $W$ is a vector of baseline covariates (confounders) measured
+before treatment, $A\in\{0,1\}$ is a binary treatment or exposure, and $Y$ is the
+outcome. Let $Y(1)$ and $Y(0)$ denote the potential (counterfactual) outcomes
+under $A=1$ and $A=0$, respectively \citep{hernan2020causal}.
+
+\begin{definition}[Average treatment effect]\label{def:ate}
+The average treatment effect (ATE) is
+\begin{equation}
+  \psi \;=\; E\bigl[Y(1)-Y(0)\bigr].
+\end{equation}
+\end{definition}
+
+Under \emph{consistency} ($Y=Y(A)$), \emph{positivity}
+($0<P(A=1\mid W=w)<1$ almost everywhere) and \emph{conditional exchangeability}
+($\{Y(1),Y(0)\}\perp A\mid W$), the ATE is identified from the observed
+distribution as
+\begin{equation}\label{eq:ident}
+  \psi \;=\; E_W\Bigl[\,E[Y\mid A=1,W]-E[Y\mid A=0,W]\,\Bigr].
+\end{equation}
+Write the outcome model $\bar Q(A,W)=E[Y\mid A,W]$ and the propensity model
+$g(W)=P(A=1\mid W)$. Both are \emph{nuisance parameters}: not the target, but
+necessary to estimate it.
+\begin{junior}
+\textbf{Nuisance parameter.} It is something we must estimate to answer the question, but it is not the answer. Here the answer is the average effect of quitting smoking on weight; to get it we also need $\bar Q$ (how weight depends on exposure and covariates) and $g$ (how likely each person was to quit).
+\end{junior}
+
+
+\subsection{List of symbols}\label{sec:symbols}
+
+Table~\ref{tab:symbols} collects the notation of the paper. Two stars are used
+for different things: $D^*$ is the \emph{efficient influence function}, whereas
+$\bar Q^*$ is the \emph{targeted} (updated) outcome model; the two are related
+but not the same object. Likewise $\psi^{\circ}$ is the true ATE, while $\psi_1$
+and $\psi_0$ are the potential-outcome means under exposure and no exposure.
+
+{\small
+\begin{longtable}{@{}p{0.27\textwidth}p{0.68\textwidth}@{}}
+\caption{Notation and list of symbols.}\label{tab:symbols}\\
+\hline Symbol & Meaning \\ \hline
+\endfirsthead
+\hline Symbol & Meaning (continued) \\ \hline
+\endhead
+\hline
+\endfoot
+\multicolumn{2}{@{}l}{\textit{Data and causal objects}}\\
+$n$ & Sample size.\\
+$O=(W,A,Y)$ & One observation: covariates, exposure, outcome; $O_1,\dots,O_n$ are i.i.d.\\
+$W$ & Baseline covariates (confounders), measured before exposure.\\
+$A\in\{0,1\}$ & Exposure (here, quitting smoking).\\
+$Y$ & Observed outcome (here, weight change in kg).\\
+$Y(1),\,Y(0)$ & Potential outcomes if exposed, or if not exposed.\\
+\multicolumn{2}{@{}l}{\textit{Target parameters}}\\
+$\psi=E[Y(1)-Y(0)]$ & Average treatment effect (ATE), the target of Sections~\ref{sec:notation}--\ref{sec:tmle}.\\
+$\psi^{\circ}$ & The true value of the ATE (the truth that the estimator aims at).\\
+$\psi_1,\ \psi_0$ & Mean outcome if everybody were exposed, or nobody (potential-outcome means); $\psi_1-\psi_0=\psi$.\\
+$\hat\psi_{\mathrm{TMLE}}$ & TMLE estimate of the ATE. In Section~\ref{sec:relative}, $\hat\psi_1,\hat\psi_0$ are the targeted estimates of $\psi_1,\psi_0$.\\
+$\mathrm{RR},\ \mathrm{OR}$ & Causal risk ratio $\psi_1/\psi_0$ and causal odds ratio $\frac{\psi_1/(1-\psi_1)}{\psi_0/(1-\psi_0)}$.\\
+$\log\mathrm{RR},\ \log\mathrm{OR}$ & Natural logarithms of the ratios, where the Wald interval is built.\\
+$a,\ b$ & Known lower and upper bounds of the continuous outcome; $b-a$ is its range.\\
+$Y^s,\ \psi^s$ & Outcome and parameter on the $[0,1]$ scale: $Y^s=(Y-a)/(b-a)$ (superscript $s$ = scaled).\\
+$d$ & Standardised effect, $d=\hat\psi/\mathrm{SD}(Y)$, used for the E-value.\\
+$E$ & E-value: the minimum strength of association an unmeasured confounder needs with exposure and outcome to explain away the effect.\\
+\multicolumn{2}{@{}l}{\textit{Nuisance parameters}}\\
+$\bar Q(A,W)=E[Y\mid A,W]$ & Outcome regression (mean outcome given exposure and covariates).\\
+$g(W)=P(A=1\mid W)$ & Propensity score (probability of exposure given covariates).\\
+$\bar Q_0,\ g_0$ & The true outcome regression and propensity score.\\
+$\bar Q^0$ & Initial estimate of $\bar Q$ (from Super Learner), before targeting.\\
+$\bar Q^{\varepsilon}$ & Fluctuated (updated) model in the direction of $H$ with parameter $\varepsilon$.\\
+$\bar Q^*=\bar Q^{\hat\varepsilon}$ & Targeted model, after the fluctuation step. Not related to $D^*$.\\
+$\bar Q_k,\ k=1,\dots,K$ & The $k$-th candidate learner of the Super Learner library.\\
+\multicolumn{2}{@{}l}{\textit{Estimation machinery}}\\
+$\varepsilon,\ \hat\varepsilon$ & Fluctuation parameter and its maximum-likelihood estimate.\\
+$H(A,W)$ & Clever covariate, $\frac{A}{g(W)}-\frac{1-A}{1-g(W)}$.\\
+$\operatorname{logit},\ \operatorname{expit}$ & $\operatorname{logit}(p)=\log\frac{p}{1-p}$ and its inverse $\operatorname{expit}(x)=\frac{1}{1+e^{-x}}$.\\
+$\Psi(\bar Q)$ & Plug-in functional $E_W[\bar Q(1,W)-\bar Q(0,W)]$.\\
+\multicolumn{2}{@{}l}{\textit{Functionals and influence functions}}\\
+$\mathcal P$ & Model: the set of probability distributions considered.\\
+$P_0,\ P_n$ & True data-generating distribution and empirical distribution of the sample.\\
+$Pf=E_P[f(O)]$ & Mean of $f$ under $P$ (so $P_0f$ is the population mean, $P_nf$ the sample mean).\\
+$T:\mathcal P\to\mathbb R$ & Functional: maps a distribution to a number; the target is $T(P_0)$.\\
+$D^*$ & Efficient influence function of the ATE: how much one observation moves the estimate.\\
+$D_1^*,\ D_0^*$ & Efficient influence functions of $\psi_1$ and $\psi_0$; $D^*=D_1^*-D_0^*$.\\
+$D^*_{\log\mathrm{RR}},\ D^*_{\log\mathrm{OR}}$ & Influence functions of $\log\mathrm{RR}$ and $\log\mathrm{OR}$ (delta method).\\
+$D_f^*$ & Influence function of a smooth function $f(\psi_1,\psi_0)$.\\
+$R_2$ & Second-order remainder, a product of the errors in $g$ and in $\bar Q$.\\
+$o_P(n^{-1/2})$ & A term that, multiplied by $\sqrt n$, tends to zero in probability: negligible at the parametric rate.\\
+$\mathrm{Var},\ \mathrm{SE}$ & Variance and standard error; $\widehat{\mathrm{SE}}=\sqrt{\widehat{\mathrm{Var}}(\hat D)/n}$.\\
+$L,\ U$ & Lower and upper limits of the interval on the log scale; $e^{L},e^{U}$ on the ratio scale.\\
+$1.96$ & The 97.5th percentile of the standard normal distribution (95\,\% interval).\\
+\multicolumn{2}{@{}l}{\textit{Super Learner}}\\
+$K$ & Number of candidate algorithms in the library.\\
+$\alpha_k,\ \hat\alpha_k$ & Weight of candidate $k$ in the ensemble and its cross-validated estimate.\\
+$L(\cdot)$ & Loss function used to compare candidates (squared error or negative log-likelihood).\\
+\end{longtable}
+}
+
+\section{The four conceptual pillars}\label{sec:pillars}
+
+\subsection{Parameters as functionals}
+
+An estimator is not merely a formula applied to data; it is a
+\emph{functional} $T:\mathcal P\to\mathbb R$ mapping each probability
+distribution $P$ to a real number. The target parameter is $T(P_0)$, where
+$P_0$ is the true data-generating distribution, and the data enter only through
+the empirical distribution $P_n=\frac1n\sum_{i=1}^n\delta_{O_i}$. The plug-in
+(substitution) estimator is simply $T(P_n)$.
+
+\begin{example}
+For the population mean, $T(P)=\int z\,dP(z)$ and $T(P_n)=\frac1n\sum_i Z_i$ is
+the sample mean.
+\end{example}
+
+\subsection{Sampling as a perturbation}
+
+The difference $P_n-P_0$ is not a probability distribution but a \emph{signed
+measure}: it records where the empirical distribution over- or
+under-represents the truth. Its action on a function $f$,
+$(P_n-P_0)f=\int f\,dP_n-\int f\,dP_0$, measures how far the empirical mean of
+$f$ departs from its population mean. The whole theory is expressed as this
+signed measure acting on appropriate functions.
+
+\subsection{Linearisation: the influence function}
+
+If $T$ is sufficiently smooth (pathwise differentiable) it admits a first-order
+functional Taylor expansion around $P_0$. Along any regular parametric submodel
+$\{P_t\}$ with $P_{t=0}=P_0$ and score $s$, the derivative
+$\frac{d}{dt}T(P_t)\big|_{t=0}$ can be written as a covariance
+$E_{P_0}[D^*(O)\,s(O)]$, and this representer $D^*$ is the \emph{influence
+function} (or influence curve)
+\citep{hampel1974influence,bickel1993efficient,tsiatis2006semiparametric}.
+Evaluated at the empirical distribution it yields the asymptotically linear
+expansion
+\begin{equation}\label{eq:linexp}
+  T(P_n)-T(P_0) \;=\; \frac1n\sum_{i=1}^n D^*(O_i) + o_P(n^{-1/2}),
+\end{equation}
+with $E_{P_0}[D^*]=0$. The influence of a single observation $i$ is governed by
+$D^*(O_i)$, and the asymptotic variance is $E[{D^*}^2]/n$. In a semiparametric
+model the efficient influence function is the unique representer lying in
+the tangent space; its variance is the semiparametric efficiency bound
+\citep{bickel1993efficient,tsiatis2006semiparametric}.
+
+
+\begin{junior}
+\textbf{Influence function.} It tells you how much one single person moves the estimate. For the sample mean, the influence value of person $i$ is simply $Y_i-\bar Y$: someone far above the mean pulls the estimate up. Averaging these values reproduces the estimation error, and their variance divided by $n$ gives the standard error. That is why one formula, the influence function, delivers both the estimator and its confidence interval.
+\end{junior}
+
+\subsection{Orthogonality to nuisance-parameter error}
+
+The central problem is that the nuisance parameters $(\bar Q,g)$ are estimated
+with data and hence with error. \emph{Neyman orthogonality} requires the
+first-order error of the functional to be insensitive to (orthogonal to) small
+errors in $(\bar Q,g)$ \citep{chernozhukov2018double}. When it holds, what
+remains is a second-order \emph{remainder}: a product of the two nuisance errors.
+Being a product, it is $o_P(n^{-1/2})$ as soon as each error vanishes faster than
+$n^{-1/4}$, even when each model individually converges more slowly than the
+parametric $n^{-1/2}$ rate. This is the mathematical root of double robustness,
+made explicit for the average treatment effect in Section~\ref{sec:tmle}.
+
+\section{TMLE: the fluctuation step and double robustness}\label{sec:tmle}
+
+\subsection{The bias of the plug-in estimator}
+
+The naive substitution estimator
+$\hat\psi_{\mathrm{sub}}=\frac1n\sum_i[\bar Q(1,W_i)-\bar Q(0,W_i)]$ is
+consistent only if $\bar Q$ is correctly specified. Its first-order error
+contains a term that does not vanish when $\bar Q$ is misspecified, even if $g$
+is correct.
+
+\subsection{The efficient influence function of the ATE}
+
+Under the semiparametric model that imposes only the assumptions of
+Section~\ref{sec:notation}, the ATE is pathwise differentiable and its efficient
+influence function is \citep{hahn1998role,bickel1993efficient}
+\begin{equation}\label{eq:eic}
+  D^*(O) \;=\;
+  \Bigl[\frac{A}{g(W)}-\frac{1-A}{1-g(W)}\Bigr]\bigl(Y-\bar Q(A,W)\bigr)
+  \;+\;\bar Q(1,W)-\bar Q(0,W)-\psi .
+\end{equation}
+To see where it comes from, write $\psi=\Psi(P)=E_W[\bar Q(1,W)-\bar Q(0,W)]$ and
+differentiate along submodels that perturb, in turn, the covariate law $P_W$, the
+outcome regression $\bar Q$, and the treatment mechanism $g$. The $P_W$
+perturbation contributes the centred plug-in term
+$\bar Q(1,W)-\bar Q(0,W)-\psi$; the $\bar Q$ perturbation, projected onto the
+observed data, contributes the inverse-probability-weighted residual
+$H(A,W)\bigl(Y-\bar Q(A,W)\bigr)$ with the \emph{clever covariate}
+\begin{equation}\label{eq:h}
+  H(A,W)=\frac{A}{g(W)}-\frac{1-A}{1-g(W)};
+\end{equation}
+the score of the $g$ perturbation is orthogonal to $D^*$ and contributes nothing.
+The first term thus reweights the outcome residual by the treatment mechanism and
+the second is the centred plug-in estimator. Equation~\eqref{eq:eic} is the unique
+mean-zero gradient of $\Psi$, and its variance is the semiparametric efficiency
+bound for the ATE \citep{hahn1998role,tsiatis2006semiparametric}.
+
+\subsection{The fluctuation step}
+
+TMLE updates the initial outcome model $\bar Q^0(A,W)$ with a
+one-dimensional logistic fluctuation along the clever covariate $H$ of
+Equation~\eqref{eq:h}:
+\begin{equation}\label{eq:fluct}
+  \operatorname{logit}\bar Q^\varepsilon(A,W)
+  =\operatorname{logit}\bar Q^0(A,W)+\varepsilon\,H(A,W).
+\end{equation}
+The logistic parametrisation requires $Y,\bar Q^0\in[0,1]$; a bounded continuous
+outcome such as the weight change of Section~\ref{sec:example} is first mapped
+affinely to $[0,1]$, updated on that scale, and transformed back (the
+rescaling of \citet{gruber2010bounded}, which the \texttt{tmle} package performs internally \citep{gruber2012tmle}).
+The coefficient $\varepsilon$ is estimated by maximum likelihood: a logistic
+regression of $Y$ on the single covariate $H$ with offset
+$\operatorname{logit}\bar Q^0$ and no intercept, yielding
+$\bar Q^*=\bar Q^{\hat\varepsilon}$. The TMLE estimator is the substitution
+estimator on the updated model:
+\begin{equation}\label{eq:tmle}
+  \hat\psi_{\mathrm{TMLE}}
+  =\frac1n\sum_{i=1}^n\Bigl[\bar Q^*(1,W_i)-\bar Q^*(0,W_i)\Bigr].
+\end{equation}
+
+The choice of $H$ is not arbitrary. The score of the fluctuation
+submodel~\eqref{eq:fluct} with respect to $\varepsilon$, obtained from the
+Bernoulli log-likelihood
+$Y\log\bar Q^\varepsilon+(1-Y)\log(1-\bar Q^\varepsilon)$, is exactly
+$H(A,W)\bigl(Y-\bar Q^\varepsilon(A,W)\bigr)$, the first term of the efficient
+influence function~\eqref{eq:eic}. Setting this score to zero at the
+maximum-likelihood $\hat\varepsilon$ forces
+$\frac1n\sum_i H(A_i,W_i)\bigl(Y_i-\bar Q^*(A_i,W_i)\bigr)=0$, while the empirical
+mean of the remaining terms of~\eqref{eq:eic} vanishes by the definition
+of~\eqref{eq:tmle}. Together they give the centring property.
+
+\begin{result}[Centring property]\label{res:centering}
+By construction of the fluctuation step, the updated influence function solves
+the empirical estimating equation
+\begin{equation}\label{eq:eqest}
+  \frac1n\sum_{i=1}^n D^*(\bar Q^*,g)(O_i)=0.
+\end{equation}
+\end{result}
+
+Equation~\eqref{eq:eqest} is the crux of the method: solving it removes the
+first-order bias, leaving only a second-order remainder, which for the ATE can be
+written exactly. Let $\bar Q_0,g_0$ denote the true nuisance functions, write
+$\Psi(\bar Q)=E_W[\bar Q(1,W)-\bar Q(0,W)]$ for the plug-in functional, let $\psi^{\circ}=\Psi(\bar Q_0)$ denote the true ATE (a circle, to distinguish it from the potential-outcome mean $\psi_0$ of Section~\ref{sec:relative}), and let
+$P_0 f=E_{P_0}[f(O)]$. A first-order (von Mises) expansion of $\Psi$ around $P_0$
+gives
+\begin{equation}\label{eq:vonmises}
+  \Psi(\bar Q^*)-\psi^{\circ} \;=\; -\,P_0\,D^*(\bar Q^*,g) \;+\; R_2(\bar Q^*,g),
+\end{equation}
+with the exact second-order remainder
+\begin{equation}\label{eq:remainder}
+  R_2(\bar Q^*,g)=E_{P_0}\!\left[\frac{g(W)-g_0(W)}{g(W)}\bigl(\bar Q^*(1,W)-\bar Q_0(1,W)\bigr)
+  +\frac{g(W)-g_0(W)}{1-g(W)}\bigl(\bar Q^*(0,W)-\bar Q_0(0,W)\bigr)\right].
+\end{equation}
+
+\begin{result}[Second-order remainder and double robustness]\label{res:dr}
+Each term of $R_2$ is a product of a treatment-mechanism error $(g-g_0)$ and an
+outcome-regression error $(\bar Q^*-\bar Q_0)$; hence $R_2=0$ whenever
+\textbf{either} $g=g_0$ \textbf{or} $\bar Q^*=\bar Q_0$. Because the targeting
+step sets $P_n D^*(\bar Q^*,g)=0$ (Equation~\ref{eq:eqest}), under rate conditions
+making $R_2=o_P(n^{-1/2})$ together with either a Donsker condition or
+cross-fitting, $\hat\psi_{\mathrm{TMLE}}$ is consistent and asymptotically normal
+if either nuisance model is correct. When both are correct it is asymptotically
+linear with the efficient influence function,
+\begin{equation}\label{eq:aslin}
+  \hat\psi_{\mathrm{TMLE}}-\psi^{\circ}=(P_n-P_0)\,D^*(\bar Q_0,g_0)+o_P(n^{-1/2}),
+\end{equation}
+and attains the semiparametric efficiency bound (local efficiency).
+\end{result}
+
+A product rate $R_2=o_P(n^{-1/2})$ holds, for instance, when each nuisance error
+is $o_P(n^{-1/4})$ (far slower than the parametric rate), which is what makes
+flexible machine-learning fits admissible. Under single robustness (only one model
+correct) the estimator remains consistent and asymptotically normal, but its
+asymptotic variance generally exceeds the bound, so the influence-curve standard
+error used for the confidence intervals below can be mildly anticonservative; this
+shows up in the coverage of Section~\ref{sec:simulation}.
+
+Intuitively, when $g$ is correct the mean of the first term of~\eqref{eq:eic}
+equals the negative of the plug-in bias (the error in the $\bar Q$-contrast), so
+it exactly offsets a misspecified $\bar Q$; when $\bar Q$ is correct the plug-in
+term already targets $\psi^{\circ}$ and the fluctuation step, which zeroes the
+empirical mean of the full influence function, absorbs the error in $g$.
+The mean of the full efficient influence function is therefore zero whenever
+either model is correct, and only when both fail simultaneously is the
+estimator inconsistent.
+
+
+\begin{junior}
+\textbf{Double robustness.} One model describes the outcome ($\bar Q$), the other describes who gets exposed ($g$). If at least one of them is correct, the TMLE estimate is still centred on the truth. In an observational study, where nobody knows the true models, this protection is useful.
+\end{junior}
+
+\subsection{A Monte Carlo illustration of double robustness}\label{sec:simulation}
+
+To make double robustness concrete, we ran a Monte Carlo simulation ($n=1000$,
+$B=1000$ replications) with a population ATE $\psi=2$ (exact by construction of
+the data-generating process). The data-generating process is
+$W_1,W_2\sim\mathcal N(0,1)$,
+$A\mid W\sim\mathrm{Bernoulli}\bigl(\mathrm{logit}^{-1}(-0.5+0.8W_1+0.8W_2)\bigr)$
+and $Y=1+2A+W_1+W_2+\varepsilon$ with $\varepsilon\sim\mathcal N(0,1)$. We
+estimated the ATE by TMLE under four combinations: the outcome model $Q$ and the
+propensity model $g$ are each either correctly specified (with $W_1$ and $W_2$)
+or misspecified (omitting $W_2$).
+
+\begin{table}[htbp]
+\centering
+\caption{Monte Carlo simulation ($B=1000$ replications, $n=1000$): bias and 95\%
+coverage of the TMLE ATE estimate by nuisance-model specification. True ATE $=2$.
+Monte Carlo standard errors are $\approx 0.003$ for the bias and $\approx 0.007$
+for the coverage.}\label{tab:simulation}
+\begin{tabular}{l c c c}
+\hline
+Scenario & ATE & Bias & Coverage \\
+\hline
+$Q$ correct, $g$ correct & $2.00$ & $0.00$ & $0.96$ \\
+$Q$ correct, $g$ misspecified & $2.00$ & $0.00$ & $0.93$ \\
+$Q$ misspecified, $g$ correct & $2.00$ & $0.00$ & $0.98$ \\
+$Q$ misspecified, $g$ misspecified & $2.71$ & $0.71$ & $0.00$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{simulation_double_robustness.pdf}
+\caption{TMLE ATE estimate (mean $\pm\,1.96\times$ the empirical standard
+deviation across the $B=1000$ replications) under the four specification
+combinations. The dashed line marks the true ATE ($2$). The estimator stays near
+the truth whenever at least one of the two models is correct.}
+\label{fig:simulation}
+\end{figure}
+
+The simulation illustrates the theory under this data-generating process: the
+bias is essentially zero (within Monte Carlo error) whenever at least one
+of the two nuisance models is correct, and the 95\% confidence intervals are close
+to their nominal level ($0.93$--$0.98$). Only when both models fail simultaneously
+does the estimator drift from the truth (ATE $\approx2.71$; bias $0.71$; coverage
+$0$). This is the numerical counterpart of the second-order
+remainder~\eqref{eq:remainder}: the targeting step removes the first-order bias,
+leaving only the product of the two nuisance errors.
+
+\section{Bounded outcomes and relative-scale parameters}\label{sec:relative}
+
+The ATE is an absolute (difference) measure. Epidemiologists also report
+relative measures, the causal risk ratio (RR) and the marginal causal
+odds ratio (OR). This section (i) explains how a continuous outcome is mapped to
+$[0,1]$ and how to return to the original scale, (ii) derives the influence
+functions of RR and OR, and (iii) builds the 95\,\% confidence interval step by
+step on the log scale and transforms it back.
+
+\subsection{From a continuous outcome to $[0,1]$ and back}\label{sec:scaling}
+
+\paragraph{Why.} The fluctuation~\eqref{eq:fluct} is a logistic model, so it
+needs $\bar Q^0\in(0,1)$ and a Bernoulli-type loss, which requires
+$Y\in[0,1]$. A continuous outcome such as the weight change is bounded in
+$[a,b]$ (known, or taken as the observed minimum and maximum). We therefore use
+the affine map of \citet{gruber2010bounded}, who showed that TMLE with this
+transformation and the logistic fluctuation is consistent and efficient for the
+mean of a bounded continuous outcome,
+\begin{equation}\label{eq:scale}
+  Y^s=\frac{Y-a}{b-a}\in[0,1],\qquad\text{equivalently}\qquad Y=a+(b-a)\,Y^s .
+\end{equation}
+\emph{Added value.} (a) The updated predictions
+$\bar Q^{*,s}=\operatorname{expit}\{\operatorname{logit}\bar Q^{0,s}+\hat\varepsilon H\}$
+can never leave $(0,1)$, hence after back-transformation never leave $(a,b)$:
+the targeting step cannot extrapolate outside the support of $Y$, which
+stabilises the estimator. (b) The Bernoulli log-likelihood
+$Y^s\log\bar Q+(1-Y^s)\log(1-\bar Q)$ is then a valid loss for the conditional
+mean, whatever the distribution of $Y^s$ inside $[0,1]$: its score
+$H\,(Y^s-\bar Q)$ has mean zero if and only if $\bar Q$ is the true conditional
+mean, so no normality or binary assumption is needed. (c) The same code covers
+binary outcomes ($a=0,b=1$, no change) and bounded continuous ones.
+
+
+\begin{junior}
+\textbf{Rescaling to $[0,1]$.} It is the same trick as converting temperature from Celsius to a 0--100\% scale between the lowest and highest value ever observed: nothing is lost, and it can be undone. A weight change of $-41.3$ kg becomes 0, $+48.5$ kg becomes 1, and $0$ kg becomes $0.46$. The model works on the 0--1 scale, and at the end we multiply by $b-a$ and add $a$ to return to kilograms.
+\end{junior}
+
+\paragraph{Going back to the original scale.} Everything that is a mean is
+mapped back by the same affine map, because expectation is linear:
+\begin{equation}\label{eq:back}
+  \bar Q(a_0,W)=a+(b-a)\,\bar Q^{s}(a_0,W),\qquad
+  \psi_j=a+(b-a)\,\psi_j^{s}\quad(j=0,1).
+\end{equation}
+The constants cancel in a difference, so the ATE is only rescaled,
+\begin{equation}\label{eq:atebk}
+  \psi=\psi_1-\psi_0=(b-a)(\psi_1^s-\psi_0^s)=(b-a)\,\psi^s .
+\end{equation}
+The influence function is affine too: since
+$Y-\bar Q(A,W)=(b-a)(Y^s-\bar Q^s(A,W))$ and the plug-in terms scale likewise,
+$D^*=(b-a)\,D^{*,s}$. Hence $\mathrm{SE}(\hat\psi)=(b-a)\,\mathrm{SE}(\hat\psi^s)$
+and both confidence limits are multiplied by $(b-a)$. In the NHEFS example
+$a=-41.28$ and $b=48.54$ kg, so $b-a=89.82$. The fit on the $[0,1]$ scale gave
+$\hat\psi^s=0.03750$ with $\widehat{\mathrm{SE}}^s=0.00493$ and 95\,\% CI
+$[0.02783;\,0.04716]$; multiplying by $89.82$ returns
+$\hat\psi=3.368$ kg, $\widehat{\mathrm{SE}}=0.443$ and $[2.500;\,4.236]$,
+exactly the values of Section~\ref{sec:example}. The potential-outcome means are
+returned as $\hat\psi_1=-41.28+89.82\times0.5169=5.14$ kg and
+$\hat\psi_0=-41.28+89.82\times0.4794=1.78$ kg.
+
+\paragraph{What does not come back.} Ratios are not equivariant to the
+affine map. With $\psi_j^s=(\psi_j-a)/(b-a)$,
+\begin{equation}\label{eq:rrscale}
+  \mathrm{RR}^s=\frac{\psi_1-a}{\psi_0-a}\;\neq\;\frac{\psi_1}{\psi_0}
+  \quad(a\neq0),
+\end{equation}
+and the odds ratio is not invariant even for $a=0$ unless $b-a=1$. Thus
+$\mathrm{RR}^s$ and $\mathrm{OR}^s$ cannot be multiplied back to the kg scale:
+they are new estimands, the ratio and odds ratio of the outcome
+expressed as a proportion of its range. They are interpretable as relative
+measures for a true binary outcome ($a=0,b=1$), where they coincide with the
+usual RR and OR. For a signed continuous outcome such as weight change the
+ratio of the original means, $\hat\psi_1/\hat\psi_0=5.14/1.78=2.90$, is not
+meaningful (the outcome takes negative values), while $\mathrm{RR}^s=1.08$
+depends on the chosen range. The honest reading is therefore: report the ATE on
+the original scale; report $\mathrm{RR}^s$ and $\mathrm{OR}^s$ only as
+range-normalised relative measures, as the software does (\texttt{eltmle}'s CRR and
+MOR), stating the bounds $[a,b]$ used.
+
+\subsection{Influence functions of the RR and the OR}\label{sec:ifrr}
+
+Work on the scale on which the relative measure is defined (for binary $Y$ the
+original one; for the continuous outcome the $[0,1]$ scale; the superscript $s$
+is dropped). The derivation below uses only one idea, the \emph{functional delta
+method}: if an estimator is approximately an average of influence-function
+values, a smooth function of it is approximately the average of the same values
+multiplied by the derivative of that function
+\citep[Chapter~3]{vandervaart1998asymptotic}. An applied, step-by-step presentation for epidemiologists, with reproducible code, is given in the author's functional delta-method tutorials \citep{luque2019deltatutorial,zepeda2021deltainfluence}. We build it in six small steps.
+
+\paragraph{Step 1: the building blocks.} Let $\psi_1=E[\bar Q(1,W)]$ and
+$\psi_0=E[\bar Q(0,W)]$ be the potential-outcome means (the mean outcome if
+everybody were exposed, or nobody). Each has its own efficient influence
+function, the one-arm version of~\eqref{eq:eic}:
+\begin{equation}\label{eq:ifpom}
+  D_1^*=\frac{A}{g(W)}\bigl(Y-\bar Q(1,W)\bigr)+\bar Q(1,W)-\psi_1,\qquad
+  D_0^*=\frac{1-A}{1-g(W)}\bigl(Y-\bar Q(0,W)\bigr)+\bar Q(0,W)-\psi_0 .
+\end{equation}
+Their difference is $D^*=D_1^*-D_0^*$, i.e.\ Equation~\eqref{eq:eic}. By the
+linearisation~\eqref{eq:linexp},
+\begin{equation}\label{eq:lin2}
+  \hat\psi_1-\psi_1\approx\frac1n\sum_i D^*_1(O_i),\qquad
+  \hat\psi_0-\psi_0\approx\frac1n\sum_i D^*_0(O_i).
+\end{equation}
+In words: the error of each estimated mean is, to first order, the average of
+the individual influence values.
+
+\paragraph{Step 2: the delta method with one number.} Let $h$ be a
+differentiable function and suppose $\hat\theta-\theta\approx\frac1n\sum_iD_i$.
+A first-order Taylor expansion of $h$ around the true value gives
+$h(\hat\theta)-h(\theta)\approx h'(\theta)\,(\hat\theta-\theta)$, hence
+\begin{equation}\label{eq:delta1}
+  h(\hat\theta)-h(\theta)\approx\frac1n\sum_i h'(\theta)\,D_i .
+\end{equation}
+So the influence function of $h(\hat\theta)$ is $h'(\theta)\,D$: \emph{multiply
+the old influence values by the derivative}. For example, for $h(x)=\log x$,
+$h'(x)=1/x$ and the influence function of $\log\hat\psi_1$ is $D_1^*/\psi_1$.
+
+
+\begin{junior}
+\textbf{Delta method.} If you know the uncertainty of a number, you can obtain the uncertainty of a function of it by multiplying by the slope of the function. A steep function magnifies the error, a flat one shrinks it. Example: if the risk estimate is $0.50$ with standard error $0.02$, then $\log$ has slope $1/0.5=2$, so $\log(0.50)$ has standard error $0.04$.
+\end{junior}
+
+\paragraph{Step 3: the delta method with two numbers.} The RR and the OR depend
+on two estimated means. For a differentiable $f(\psi_1,\psi_0)$, the same
+Taylor expansion has one term per argument,
+$f(\hat\psi_1,\hat\psi_0)-f(\psi_1,\psi_0)\approx
+\frac{\partial f}{\partial\psi_1}(\hat\psi_1-\psi_1)+
+\frac{\partial f}{\partial\psi_0}(\hat\psi_0-\psi_0)$. Substituting~\eqref{eq:lin2},
+\begin{equation}\label{eq:chain}
+  f(\hat\psi_1,\hat\psi_0)-f(\psi_1,\psi_0)\approx\frac1n\sum_i D_{f}^*(O_i),\qquad
+  D_f^*=\frac{\partial f}{\partial\psi_1}\,D_1^*+\frac{\partial f}{\partial\psi_0}\,D_0^* .
+\end{equation}
+This is the chain rule for influence functions; it requires only that $f$ is
+differentiable at the true $(\psi_1,\psi_0)$ (for the RR, $\psi_0\neq0$; for the
+OR, $\psi_0,\psi_1\in(0,1)$). The function $D_f^*$ is again mean zero and
+efficient, because a smooth function of an efficient estimator is efficient.
+
+\paragraph{Step 4: why we differentiate the logarithm.} The RR is a
+quotient, whose derivatives are clumsy. Taking logs turns it into a
+difference, $\log\mathrm{RR}=\log\psi_1-\log\psi_0$, and the derivatives are
+simple: $\partial/\partial\psi_1=1/\psi_1$ and $\partial/\partial\psi_0=-1/\psi_0$.
+Plugging them into~\eqref{eq:chain}:
+\begin{equation}\label{eq:ifrr}
+  D^*_{\log\mathrm{RR}}=\frac{D_1^*}{\psi_1}-\frac{D_0^*}{\psi_0}.
+\end{equation}
+
+\paragraph{Step 5: the odds ratio.} Likewise
+$\log\mathrm{OR}=\operatorname{logit}\psi_1-\operatorname{logit}\psi_0$, with
+$\operatorname{logit}x=\log x-\log(1-x)$. Its derivative is
+$\frac1x+\frac1{1-x}=\frac{1}{x(1-x)}$, so
+\begin{equation}\label{eq:ifor}
+  D^*_{\log\mathrm{OR}}=\frac{D_1^*}{\psi_1(1-\psi_1)}-\frac{D_0^*}{\psi_0(1-\psi_0)}.
+\end{equation}
+Numerically, with $\psi_1=0.517$ and $\psi_0=0.479$ the multipliers are
+$1/\psi_1=1.93$, $1/\psi_0=2.09$ for the RR and about $4.0$ for both arms of the OR.
+
+\paragraph{Step 6: from the log scale back to the ratio, and the variance.}
+Since $\mathrm{RR}=\exp(\log\mathrm{RR})$ and $\frac{d}{dx}e^x=e^x$, one more
+application of Step~2 gives $D^*_{\mathrm{RR}}=\mathrm{RR}\,D^*_{\log\mathrm{RR}}$ and
+$D^*_{\mathrm{OR}}=\mathrm{OR}\,D^*_{\log\mathrm{OR}}$. The variance of the
+estimator is the variance of its influence function over $n$,
+$\mathrm{Var}(\widehat{\log\mathrm{RR}})\approx E[(D^*_{\log\mathrm{RR}})^2]/n$,
+and it is estimated by the empirical variance of the $\hat D_i$ (next
+subsection). Finally, the same targeted fit gives the ATE, RR and OR with no
+additional fluctuation, and the double robustness of Result~\ref{res:dr}
+carries over to all three, provided the fit solves the empirical equations for
+both $D_1^*$ and $D_0^*$.
+
+\paragraph{Added value of the relative scale.}
+\begin{itemize}\setlength\itemsep{0pt}
+  \item \emph{Interpretability.} $\mathrm{RR}=1.08$ reads as an $8\,\%$ relative
+  increase, independent of the unit; the difference is unit-dependent.
+  \item \emph{Baseline risk.} A difference of $0.05$ means very different things
+  when $\psi_0=0.06$ or $0.50$; the RR (and OR) puts the effect in relation to
+  $\psi_0$, and the pair $(\psi_0,\mathrm{RR})$ recovers the difference
+  $\psi=\psi_0(\mathrm{RR}-1)$.
+  \item \emph{Effect modification and transport.} Relative measures are often
+  more stable across populations with different baseline risk, and the
+  scale on which effect modification is reported matters.
+  \item \emph{Non-collapsibility of the OR.} The marginal OR defined here is
+  not the average of conditional ORs, nor the exp-coefficient of a covariate-adjusted
+  logistic model; standardising ($\psi_1,\psi_0$) first and taking the ratio
+  yields a marginal, population-level estimand whose estimation
+  respects the causal contrast.
+  \item \emph{Better-behaved inference.} The CI built on the log scale is
+  always positive and asymmetric on the ratio scale, and the log of a ratio is
+  closer to normal in finite samples (next subsection).
+\end{itemize}
+
+\subsection{Step-by-step 95\,\% CI on the log scale and back-transformation}\label{sec:logci}
+
+A ratio is positive and right-skewed with a null value of $1$; the sampling
+distribution of $\log\mathrm{RR}$ is much closer to normal, so the Wald interval
+is built there (the delta-method derivation and the R code boxes for the log-scale Wald interval are developed in \citealp{zepeda2021deltainfluence,luque2019deltatutorial}). For the RR ($\log\mathrm{OR}$ is identical with
+$D^*_{\log\mathrm{OR}}$):
+
+\begin{junior}
+\textbf{Why the log scale.} A ratio cannot be below 0 and its distribution is skewed: halving and doubling are equally far from 1 but not on the ratio scale ($0.5$ versus $2$). On the log scale they are symmetric ($-0.69$ and $+0.69$), so a normal-based interval $\pm1.96\,\mathrm{SE}$ behaves well. We compute there, then exponentiate to return to the ratio.
+\end{junior}
+\begin{enumerate}\setlength\itemsep{2pt}
+  \item \textbf{Targeted estimates.} Fit TMLE and obtain (hats denote the targeted estimates throughout this section) $\hat\psi_1=\frac1n\sum_i\bar Q^*(1,W_i)$ and
+  $\hat\psi_0=\frac1n\sum_i\bar Q^*(0,W_i)$ (on the $[0,1]$ scale if $Y$ is continuous).
+  \item \textbf{Point estimate on the log scale.}
+  $\widehat{\log\mathrm{RR}}=\log\hat\psi_1-\log\hat\psi_0$.
+  \item \textbf{Influence-function values.} For each $i$ compute
+  $\hat D_{1,i}=\frac{A_i}{\hat g_i}(Y_i-\bar Q^*(1,W_i))+\bar Q^*(1,W_i)-\hat\psi_1$,
+  similarly $\hat D_{0,i}$, and
+  $\hat D_{\log\mathrm{RR},i}=\hat D_{1,i}/\hat\psi_1-\hat D_{0,i}/\hat\psi_0$.
+  \item \textbf{Standard error on the log scale.}
+  $\widehat{\mathrm{SE}}_{\log}=\sqrt{\widehat{\mathrm{Var}}(\hat D_{\log\mathrm{RR}})/n}$,
+  the empirical variance of the influence-function values divided by $n$.
+  \item \textbf{Interval on the log scale.}
+  $\widehat{\log\mathrm{RR}}\pm1.96\,\widehat{\mathrm{SE}}_{\log}$, i.e.\
+  $(L,U)$.
+  \item \textbf{Back-transform.} Exponentiate the limits:
+  
+  \[\bigl[e^{L},\,e^{U}\bigr]=\Bigl[\widehat{\mathrm{RR}}\,e^{-1.96\,\widehat{\mathrm{SE}}_{\log}},\;
+  \widehat{\mathrm{RR}}\,e^{+1.96\,\widehat{\mathrm{SE}}_{\log}}\Bigr].\]
+  Exponentiation is monotone, so coverage is preserved; the interval is
+  asymmetric around $\widehat{\mathrm{RR}}$ and never negative, and it excludes
+  the null if and only if the log-interval excludes $0$.
+  \item \textbf{Delta-method equivalent.} The SE on the ratio scale is
+  $\widehat{\mathrm{RR}}\times\widehat{\mathrm{SE}}_{\log}$; the symmetric Wald
+  interval on that scale is less accurate and can include impossible values.
+\end{enumerate}
+
+\paragraph{Worked example (NHEFS, $[0,1]$-scaled outcome).} Step 1 gives
+$\hat\psi_1=0.5169$ and $\hat\psi_0=0.4794$. Step 2:
+$\log\mathrm{RR}=\log(0.5169/0.4794)=0.0753$. Steps 3--4 give
+$\widehat{\mathrm{SE}}_{\log}=0.0097$. Step 5: $0.0753\pm1.96\times0.0097=
+[0.0563;\,0.0943]$. Step 6: $\bigl[e^{0.0563},e^{0.0943}\bigr]=[1.058;\,1.099]$
+around $\widehat{\mathrm{RR}}=1.078$. For the OR, $\log\mathrm{OR}=0.1501$ with
+$\widehat{\mathrm{SE}}_{\log}=0.0197$ gives
+$[0.1115;\,0.1887]$ and $\mathrm{OR}=1.162$ $[1.118;\,1.208]$. Table~\ref{tab:rror}
+compares these values with the packages. The corresponding \texttt{R} code is in
+\texttt{tmle\_rr\_or\_example.R} of the replication repository.
+
+\section{Super Learner: why an ensemble}\label{sec:sl}
+
+Double robustness is a conditional guarantee: it holds if at least one of
+the two nuisance models is correct. In practice no simple parametric model is
+exactly correct, so $\bar Q$ and $g$ should be estimated with flexible
+algorithms; the risk is then choosing the wrong algorithm. \emph{Super
+Learner} \citep{van2007super,polley2024superlearner} resolves this with an
+\emph{ensemble}: given a library of candidate algorithms
+$\{\bar Q_k:k=1,\dots,K\}$, Super Learner assigns weights $\alpha_k$ minimising
+the cross-validated risk,
+$\hat\alpha=\arg\min_\alpha\sum_i L\bigl(O_i,\sum_k\alpha_k\bar Q_k^{(-i)}\bigr)$,
+where $\bar Q_k^{(-i)}$ is fitted leaving observation $i$ out. The final
+ensemble is $\bar Q=\sum_k\hat\alpha_k\bar Q_k$.
+
+Two properties justify its use in TMLE. First, the \emph{asymptotic oracle
+property}: under regularity conditions the ensemble performs, in risk, as well as
+the best convex combination of candidates in the library, even without knowing in
+advance which performs best \citep{van2007super,van2011targeted}. Second, the
+internal cross-validation used to choose the weights guards against
+overfitting the nuisance fits. Preserving the asymptotic properties of the final
+TMLE when the learners are flexible relies, in addition, on an empirical-process
+(Donsker) condition on the fitted nuisances or, more robustly, on cross-fitting \citep{chernozhukov2018double,smith2025cvtmle}
+the whole procedure (CV-TMLE / double machine learning)
+\citep{chernozhukov2018double,kennedy2022semiparametric}; the default
+\texttt{tmle} fit used in Section~\ref{sec:example} is not cross-fitted.
+
+\begin{remark}
+Including the null model \texttt{SL.mean} (the intercept-only mean) in the library
+is good practice: it provides a stable benchmark and guards against degenerate
+weighting when no candidate improves on the marginal mean.
+\end{remark}
+
+\section{Applied example in R and Stata}\label{sec:example}
+
+\subsection{Data and parameter}
+
+We use the \emph{NHANES I Epidemiologic Follow-up Study} (NHEFS), an open
+dataset available in the \texttt{causaldata} R package
+\citep{huntingtonklein2024causaldata} and a classic teaching example
+\citep{hernan2020causal}. The target parameter is the average effect of quitting
+smoking ($A=\texttt{qsmk}$) on weight change in kg between 1971 and 1982
+($Y=\texttt{wt82\_71}$), conditional on nine baseline confounders $W$ (sex, race,
+age, education, smoking intensity, years smoked, exercise, activity, baseline
+weight). The directed acyclic graph in Figure~\ref{fig:dag} summarises the
+design.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,node distance=1.9cm,
+  every node/.style={circle,draw,minimum size=0.7cm,inner sep=1pt,font=\small}]
+  \node (W1) at (0,4.2) {\small sex};
+  \node (W2) at (2.1,4.2) {\small age};
+  \node (W3) at (4.2,4.2) {\small smoke};
+  \node (W4) at (6.3,4.2) {\small weight};
+  \node (A)  at (2.1,2.2) {$A$};
+  \node (Y)  at (4.2,2.2) {$Y$};
+  \node (U)  at (6.3,0.6) {$U$};
+  \draw[->] (W1) -- (A); \draw[->] (W2) -- (A);
+  \draw[->] (W3) -- (A); \draw[->] (W4) -- (A);
+  \draw[->] (W1) to[out=-30,in=150] (Y);
+  \draw[->] (W2) -- (Y);
+  \draw[->] (W3) to[out=-60,in=120] (Y);
+  \draw[->] (W4) -- (Y);
+  \draw[->] (A) -- (Y);
+  \draw[->,dashed] (U) to[out=120,in=-40] (A);
+  \draw[->,dashed] (U) -- (Y);
+\end{tikzpicture}
+\caption{Causal directed acyclic graph for the NHEFS example. $W$ denotes the
+measured confounders; $U$ denotes unmeasured confounding (dashed path), which
+motivates the sensitivity analysis of Section~\ref{sec:epi}.}
+\label{fig:dag}
+\end{figure}
+
+\subsection{R implementation}
+
+The following complete and reproducible fragment (fixed seed) estimates the ATE
+with TMLE, using Super Learner for both the outcome ($Q$) and propensity ($g$)
+models:
+
+\begin{lstlisting}[style=Rstyle,caption={TMLE with Super Learner (\texttt{tmle} R package).}]
+library(tmle); library(SuperLearner); library(causaldata)
+set.seed(20261219)
+d <- causaldata::nhefs_complete
+W <- c("sex","race","age","school","smokeintensity",
+       "smokeyrs","exercise","active","wt71")
+sl <- c("SL.mean","SL.glm","SL.glmnet","SL.ranger")
+fit <- tmle(Y = d$wt82_71, A = d$qsmk, W = d[, W],
+            Q.SL.library = sl, g.SL.library = sl, gbound = 0.025)
+fit$estimates$ATE$psi   # 3.368
+fit$estimates$ATE$CI    # [2.500, 4.236]
+# RR/OR: rescale Y to [0,1], then log-scale CIs from the EIF (see Section 5)
+Ys <- (d$wt82_71 - min(d$wt82_71)) / diff(range(d$wt82_71))
+\end{lstlisting}
+
+\subsection{Stata implementation}
+
+The same analysis is reproducible in Stata with the \texttt{eltmle} module
+\citep{luque2017eltmle_ssc,luque2024eltmle}, a TMLE implementation with Super
+Learner developed by M.~A.~Luque-Fernández (with M.~J.~Smith and C.~Maringe).
+Like the R version, it calls the \texttt{SuperLearner} R package to estimate the
+nuisance models \citep{smith2022computational}. In addition to the ATE (risk
+difference) with an influence-curve-based standard error and 95\,\% confidence
+interval, \texttt{eltmle} returns the causal risk ratio (CRR), the marginal odds
+ratio (MOR) and the potential-outcome means (POM$_1$, POM$_0$). A software note
+disseminating its use is accepted for publication in the \emph{Stata Journal}.
+
+The module is installed from GitHub, once, with
+\begin{lstlisting}[style=StataStyle,caption={Installing \texttt{eltmle} from GitHub.}]
+net install github, from("https://haghish.github.io/github/")
+github install migariane/eltmle
+\end{lstlisting}
+and the analysis is run with
+\begin{lstlisting}[style=StataStyle,caption={Obtaining the data and estimating the ATE with \texttt{eltmle}.}]
+// Obtain the NHEFS data (equivalent to causaldata::nhefs_complete in R)
+ssc install causaldata
+causaldata nhefs_complete, use clear download
+eltmle wt82_71 qsmk sex race age school smokeintensity ///
+       smokeyrs exercise active wt71, tmle bal
+eltmle wt82_71 qsmk sex race age school smokeintensity ///
+       smokeyrs exercise active wt71, tmleglsrf
+\end{lstlisting}
+
+The \texttt{eltmle} output for the default model is
+\begin{lstlisting}[style=OutputStyle,caption={\texttt{eltmle} output (the \texttt{bal} option): results and covariate balance.}]
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+        POM1 |      1,566    5.104352    2.501091  -10.06334   11.33013
+        POM0 |      1,566    1.762839    2.596172  -13.48942   7.585382
+          ps |      1,566    .2573436    .1039419   .0420146   .8075616
+-----------------------------------------------------------------------
+         |      ATE         SE     P-value             95% CI
+-----------------------------------------------------------------------
+TMLE:    | 3.341514   .4886384    0.0000     ( 2.383782, 4.299245)
+-----------------------------------------------------------------------
+---------------------------------------------------
+                           Estimate          95% CI
+---------------------------------------------------
+Causal Risk Ratio:      |      1.08     (1.06,1.10)
+Marginal Odds Ratio:    |      1.16     (1.11,1.21)
+---------------------------------------------------
+\end{lstlisting}
+
+The \texttt{bal} option also reports the covariate balance before (raw) and after
+(weighted) adjustment (Table~\ref{tab:balance}) and a graphical positivity
+diagnostic (Figure~\ref{fig:eltmle_bal}).
+
+\paragraph{How to read the \texttt{eltmle} output.} The output has three
+blocks. (i) The descriptive block gives the mean, SD and range of the two
+estimated potential-outcome means (POM$_1$ and POM$_0$, the predicted weight
+change if everybody quit or nobody quit) and of the propensity score (\texttt{ps}).
+(ii) The TMLE row gives the ATE with its influence-curve standard error, the
+Wald $p$-value and the 95\,\% confidence interval. (iii) The last block gives the
+CRR and MOR with Wald intervals built on the log scale (Section~\ref{sec:logci}).
+With the numbers above:
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{ATE $=3.34$ kg (SE $0.49$; 95\,\% CI $2.38$ to $4.30$).} Quitters
+  would gain on average $3.3$ kg more than if they had continued smoking. The
+  interval excludes $0$, and the \texttt{0.0000} shown as $p$-value means
+  $p<0.0001$. It equals POM$_1-$POM$_0=5.10-1.76$.
+  \item \textbf{CRR $=1.08$ (1.06 to 1.10) and MOR $=1.16$ (1.11 to 1.21).} These
+  refer to the outcome rescaled to $[0,1]$ (Section~\ref{sec:scaling}), so they
+  are range-normalised ratios and not ratios of kilograms. Read the CRR
+  as ``the rescaled mean outcome is 8\,\% higher if everybody quit'' and the CI as
+  ``compatible with 6\,\% to 10\,\% higher''. Both intervals exclude $1$, the null
+  value of a ratio.
+  \item \textbf{Propensity score.} Range $0.042$ to $0.808$: no person is
+  (almost) certain to quit or to continue, so there is no practical violation of
+  positivity. Values near $0$ or $1$ would signal that some covariate profiles have
+  no comparable people in the other group.
+  \item \textbf{Balance table and plot} (\texttt{bal}). Standardised mean
+  differences near $0$ and variance ratios near $1$ after weighting indicate that
+  adjustment removed measured confounding; overlapping propensity densities by
+  exposure confirm positivity.
+\end{itemize}
+
+\paragraph{Additional \texttt{eltmle} options.} Table~\ref{tab:eltmleopt} lists
+the options of the installed version (4.0.4) taken from its help file
+(\texttt{help eltmle}). The syntax is
+\texttt{eltmle} $Y$ $X$ $Z$\texttt{, [options]}, with $Y$ a binary or
+continuous outcome, $X$ a binary exposure and $Z$ the covariates. All options use
+the same $V$-fold Super Learner (10 folds by default) with a non-negative
+least-squares combination of learners.
+
+\begin{table}[h]
+\centering\small
+\caption{Options of \texttt{eltmle} (from the package help file).}\label{tab:eltmleopt}
+\begin{tabular}{@{}p{0.2\textwidth}p{0.72\textwidth}@{}}
+\hline Option & What it does \\ \hline
+\texttt{tmle} & Default. TMLE with a Super Learner of SL.glm, SL.step and SL.glm.interaction.\\
+\texttt{tmlebgam} & Adds Bayesian GLM and GAM to the library; suited to non-linear effects.\\
+\texttt{tmleglsrf} & Adds lasso (\texttt{glmnet}), random forest and GAM; suited to heterogeneous effects.\\
+\texttt{bal} & Positivity density plot and table of standardised mean differences and variance ratios, raw and weighted.\\
+\texttt{elements} & Keeps in the dataset the initial predictions (QAW, Q1W, Q0W), ATE, POM1, POM0 and the propensity score \texttt{ps}.\\
+\texttt{cvtmle}, \texttt{cvtmlebgam}, \texttt{cvtmleglsrf} & Cross-validated TMLE: the same three libraries as above, with cross-validated nuisance models.\\
+\texttt{cvfolds(\#)} & Number of folds of the cross-validated estimators (default 10).\\
+\texttt{seed(\#)} & Seed of the random split for reproducibility (default 1).\\
+\hline
+\end{tabular}
+\end{table}
+
+In practice we suggest starting with the default and \texttt{bal}, then running
+\texttt{tmleglsrf} as a sensitivity check (Table~\ref{tab:comparison}), and using a
+\texttt{cv} option when the library includes flexible learners such as random
+forests, because cross-fitting weakens the conditions needed for valid inference
+(Section~\ref{sec:tmle}).
+
+\begin{table}[htbp]
+\centering
+\caption{Covariate balance from the \texttt{eltmle} output (the \texttt{bal}
+option): standardised differences and variance ratios before (raw) and after
+(weighted) adjustment ($n=1566$; weighted columns use the estimated
+propensity-score weights).}\label{tab:balance}
+\begin{tabular}{l r r r r}
+\hline
+Covariate & \multicolumn{2}{c}{Std.\ difference} & \multicolumn{2}{c}{Variance ratio} \\
+ & Raw & Weighted & Raw & Weighted \\
+\hline
+sex & $-0.160$ & $-0.007$ & $0.998$ & $1.000$ \\
+race & $-0.177$ & $-0.003$ & $0.653$ & $0.994$ \\
+age & $0.282$ & $0.023$ & $1.073$ & $0.984$ \\
+school & $0.049$ & $0.023$ & $1.231$ & $1.074$ \\
+smokeintensity & $-0.217$ & $0.005$ & $1.168$ & $1.322$ \\
+smokeyrs & $0.159$ & $0.014$ & $1.185$ & $1.080$ \\
+exercise & $0.104$ & $0.006$ & $0.908$ & $0.910$ \\
+active & $0.089$ & $0.011$ & $1.065$ & $0.969$ \\
+wt71 & $0.133$ & $-0.003$ & $1.061$ & $1.091$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The numerical results, together with those from R, are summarised in
+Table~\ref{tab:comparison}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{eltmle_bal.pdf}
+\caption{Positivity diagnostic produced by \texttt{eltmle} (the \texttt{bal}
+option): kernel density of the estimated propensity $g(W)$ by treatment group in
+the NHEFS example. The overlap of the two densities supports positivity (a
+necessary, not sufficient, check).}
+\label{fig:eltmle_bal}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Agreement of the ATE (kg) across TMLE implementations ($n=1566$).}\label{tab:comparison}
+\begin{tabular}{l l c c}
+\hline
+Implementation & Super Learner library & ATE & 95\,\% CI \\
+\hline
+R (\texttt{tmle}) & SL.mean, SL.glm, SL.glmnet, SL.ranger & $3.37$ & $[2.50;\;4.24]$ \\
+Stata (\texttt{eltmle}, default) & SL.glm, SL.step, SL.glm.interaction & $3.34$ & $[2.38;\;4.30]$ \\
+Stata (\texttt{eltmle}, \texttt{tmleglsrf}) & + SL.gam, SL.glmnet, SL.randomForest & $3.43$ & $[2.49;\;4.36]$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The three estimates agree: all place the ATE around $3.4$ kg with confidence
+intervals excluding the null, despite different Super Learner libraries and
+different software. This agreement is evidence of numerical and cross-software
+reproducibility: the estimate is stable across implementations run on the
+same data. It should not be read as a demonstration of double robustness itself,
+which concerns consistency when a nuisance model is misspecified, and
+is shown by the simulation of Section~\ref{sec:simulation}, not by the
+concordance of three richly specified fits.
+
+\paragraph{Relative measures.} Table~\ref{tab:rror} reports the RR and OR of the
+$[0,1]$-scaled outcome (Section~\ref{sec:scaling}), with 95\,\% CIs built on the log
+scale (Section~\ref{sec:logci}). The first row is computed by hand from the
+efficient influence function of the same \texttt{tmle} fit that gave the ATE
+of $3.37$ kg; the second is the \texttt{tmle} package's own RR and OR (a separate
+Super Learner run with the $[0,1]$ outcome declared binomial, hence small
+numerical differences); the third is the \texttt{eltmle} output shown above.
+
+\begin{table}[htbp]
+\centering
+\caption{Relative measures for quitting smoking (outcome range-scaled to $[0,1]$, $n=1566$).
+CIs are exponentiated log-scale Wald intervals.}\label{tab:rror}
+\begin{tabular}{l c c c c}
+\hline
+Implementation & RR & 95\,\% CI & OR & 95\,\% CI \\
+\hline
+R, EIF by hand (\texttt{tmle} fit) & $1.078$ & $[1.058;\;1.099]$ & $1.162$ & $[1.118;\;1.208]$ \\
+R (\texttt{tmle}, binomial) & $1.077$ & $[1.056;\;1.098]$ & $1.159$ & $[1.114;\;1.207]$ \\
+Stata (\texttt{eltmle}, default) & $1.08$ & $[1.06;\;1.10]$ & $1.16$ & $[1.11;\;1.21]$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The three agree to two decimals, and all intervals exclude the null value $1$.
+Remember that these relative measures refer to the range-normalised outcome and
+are not ratios of means in kg (Section~\ref{sec:scaling}).
+
+\subsection{The Super Learner evidence in this example}\label{sec:weights}
+
+The ensemble weights illustrate the expected behaviour. For the outcome model
+$Q$, the ensemble split its mass between a parametric and a flexible learner:
+\texttt{SL.glm}=$0.511$ and \texttt{SL.ranger}=$0.489$, discarding
+\texttt{SL.mean} and \texttt{SL.glmnet}. For the propensity model $g$, the
+dominant weight was \texttt{SL.glm}=$0.772$, with smaller contributions from
+\texttt{SL.mean}=$0.182$ and \texttt{SL.ranger}=$0.047$. No single candidate
+carried all the weight; the ensemble hedges across them, which is the practical
+reason to prefer Super Learner over any one pre-chosen model for the nuisance
+fits.
+
+\section{Epidemiological interpretation}\label{sec:epi}
+
+\subsection{The estimated effect}
+
+Under the identification assumptions, quitting smoking is associated with an
+additional average weight gain of $3.3$--$3.4$ kg (95\,\% CI excluding the null)
+over 11 years of follow-up, compared with continued smoking. This is a clinically
+relevant magnitude and must be weighed against the far larger health benefits of
+smoking cessation. The crude (unadjusted) difference was $2.54$ kg; adjustment by
+the nine confounders increased the estimate, revealing that quitters were
+systematically different (older and heavier, though lighter smokers) from those
+who continued.
+
+\subsection{Assumptions and positivity}
+
+Of the three identification assumptions, positivity is empirically checkable and
+consistency rests on a sufficiently well-defined exposure, whereas conditional
+exchangeability (no unmeasured confounding) is not. Positivity held empirically:
+the estimated propensity score lay strictly inside the unit interval under both
+implementations ($[0.081;\;0.666]$ for the R \texttt{tmle} fit and
+$[0.042;\;0.808]$ for the Stata \texttt{eltmle} fit), far from 0 and 1, so no
+observation had an extreme probability of exposure (no truncation beyond the
+preventive $g\in[0.025;\;0.975]$ was needed). The modest difference between the
+two ranges reflects their different Super Learner libraries
+(Table~\ref{tab:comparison}), not a positivity problem. The critical, untestable
+assumption is conditional exchangeability.
+
+\subsection{Sensitivity: the E-value}
+
+To quantify the unmeasured confounding needed to explain away the effect, we
+computed the E-value \citep{vanderweele2017sensitivity}. The continuous
+effect is first standardised, $d=\hat\psi/\mathrm{SD}(Y)=0.43$, and placed on a
+risk-ratio scale by $\mathrm{RR}\approx\exp(0.91\,d)$
+\citep{chinn2000simple,linden2020evalue}; the E-value then follows from
+$E=\mathrm{RR}+\sqrt{\mathrm{RR}\,(\mathrm{RR}-1)}$. The point estimate gives
+$E=2.31$ and the confidence-interval limit closest to the null gives $E=2.00$.
+In words, an unmeasured confounder would have to be associated with both smoking
+cessation and weight gain by a risk ratio of at least $\approx 2.3$ in each
+direction, conditional on the measured confounders, to explain the effect away.
+
+\section{Discussion and conclusions}\label{sec:discussion}
+
+\paragraph{Added value of this article.} This paper complements the applied tutorial of \citet{luque2018tmle}, which takes an epidemiological perspective, by adding mathematical rigour and a guide to the TMLE framework; the two are intended to be read together. TMLE is usually presented either as an
+applied recipe or as a technical theory paper. This tutorial joins the two for
+epidemiological readers. It (i) unifies the four pillars (parameters as
+functionals, sampling as perturbation, linearisation by the influence function,
+and orthogonality to nuisance error) in one notation; (ii) derives the efficient
+influence function of the ATE and the explicit second-order remainder, which makes
+double robustness a visible product of two errors; (iii) explains why and how a
+continuous outcome is rescaled to $[0,1]$ and mapped back; (iv) derives the
+influence functions of the RR and the OR by the functional delta method and builds
+their 95\,\% interval step by step on the log scale; (v) reproduces the same NHEFS
+analysis in R and in Stata and compares the results (Tables~\ref{tab:comparison}
+and~\ref{tab:rror}); (vi) illustrates double robustness with a Monte Carlo
+experiment; and (vii) translates the result with an E-value. Each step is
+accompanied by short notes for readers new to the field and by reproducible code.
+
+\paragraph{Practical message.} The estimate is robust to the choice of software
+and library: the ATE ranges from $3.34$ to $3.43$ kg across the R and Stata fits,
+with overlapping intervals, and the ratio measures are stable (CRR $1.08$, MOR
+$1.16$). The \texttt{eltmle} output gives, in a single call, the effect on the
+absolute and the relative scale, the potential-outcome means, the propensity-score
+range and a balance diagnostic, so that the analyst can check positivity before
+interpreting the effect.
+
+\paragraph{Limitations.} First, conditional exchangeability cannot be tested; the
+E-value quantifies, but does not remove, the risk of unmeasured confounding.
+Second, positivity must be checked in every application, and extreme propensity
+scores inflate the variance of the influence function. Third, the default
+\texttt{eltmle} and \texttt{tmle} fits are not cross-fitted, so the validity of
+the influence-curve interval relies on the learners not being too flexible;
+the \texttt{cv} options address this. Fourth, for a continuous outcome the RR
+and OR depend on the $[0,1]$ rescaling, so they are range-normalised and should be
+reported with the bounds $a$ and $b$ and not read as ratios of the original
+means. Fifth, the interval assumes independent observations and a well-defined
+binary exposure with no interference; the NHEFS example is a teaching illustration,
+not a full causal analysis.
+
+\paragraph{Further developments not covered here.} TMLE has been extended in
+many directions that we mention but do not develop. Cross-validated TMLE and
+cross-fitting relax the conditions on the learners
+\citep{chernozhukov2018double,smith2025cvtmle}. Collaborative TMLE selects the
+propensity-score model according to its effect on the outcome fit
+\citep{vanderlaan2010ctmle}. Longitudinal TMLE handles time-varying treatments
+and dynamic regimes \citep{petersen2014ltmle,schomaker2019longitudinal}.
+Time-to-event outcomes are addressed by \citet{cai2020onestep}, and practical
+guidance is given by \citet{talbot2025survival}. Highly adaptive lasso TMLE
+provides a learner with explicit convergence rates
+\citep{benkeser2016hal,vanderlaan2017hal}; related work studies doubly robust
+inference with nonparametric nuisance estimators
+\citep{benkeser2017dr,carone2019toward}. Further extensions cover mediation and
+natural direct effects \citep{zheng2012mediation}, stochastic interventions
+\citep{munoz2012stochastic}, continuous exposures and dose-response curves
+\citep{diaz2013doseresponse,kennedy2017continuous}, and the use of Super Learner
+in propensity-score estimation \citep{pirracchio2015sl}. Reviews of
+computational causal inference with reproducible code are given by
+\citet{smith2022computational,smith2023review}.
+
+\paragraph{Next steps.} Natural extensions are the developments listed above,
+together with larger libraries combined with cross-fitting. The same
+influence-function and delta-method tools apply to each, and the code in the
+replication repository can be adapted as a starting point.
+
+\section*{Data and code availability}
+
+The NHEFS data are publicly available via the \texttt{causaldata} R package
+(\url{https://CRAN.R-project.org/package=causaldata}). All analysis code (R and
+Stata) is provided as supplementary material and in a public replication
+repository: \url{https://github.com/migariane/BEIO-TMLE}. A broader introduction
+to these methods is available in the author's open-access book
+\emph{Computational Causal Inference for Applied Researchers}
+\citep{luque2026causalbook} (DOI: 10.5281/zenodo.20677995).
+
+\section*{Acknowledgements}
+
+The author thanks the maintainers of the \texttt{tmle}, \texttt{SuperLearner} and
+\texttt{causaldata} R packages and of the \texttt{eltmle} Stata module. The author
+used AI-assisted tools to review and debug the analysis code and the Monte Carlo
+simulations; all code and results were verified by the author.
+
+\noindent\textit{Preprint; not peer-reviewed.}
+
+\bibliographystyle{plainnat}
+\bibliography{arXiv_TMLE}
+
+\end{document}
