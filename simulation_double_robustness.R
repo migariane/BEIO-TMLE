@@ -1,9 +1,7 @@
-# simulation_double_robustness.R — Monte Carlo: double robustness of TMLE
+# simulation_double_robustness.R: Monte Carlo for the double robustness of TMLE
 # =============================================================================
-# Demonstrates that TMLE is consistent whenever EITHER the outcome model Q or
-# the propensity model g is correctly specified, and biased only when both are
-# wrong. This is the numerical counterpart of the vanishing
-# perturbation-interaction (second-order) term.
+# TMLE is consistent if the outcome model Q or the propensity model g is
+# correct. It is biased only when both are wrong.
 #
 # ADEMP
 #   Aims    : verify the double robustness of TMLE for the ATE.

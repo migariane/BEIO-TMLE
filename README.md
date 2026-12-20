@@ -2,15 +2,12 @@
 
 Replication code for the article
 
-> **Doubly robust estimation of the average treatment effect with Targeted
-> Maximum Likelihood Estimation (TMLE) and Super Learner: a mathematical and
-> applied introduction**
+> **Understanding the mathematics behind double robustness: a tutorial on
+> targeted maximum likelihood estimation and Super Learner with R and Stata**
 
-by Miguel Ángel Luque-Fernández (Universidad de Granada), submitted to the
-*Boletín de Estadística e Investigación Operativa* (BEIO).
+by Miguel Ángel Luque-Fernández (Universidad de Granada).
 
-This repository exists for **reproducibility**: it contains the complete code
-and data needed to regenerate every empirical result reported in the article.
+This repository has the code and data to reproduce every result in the article.
 
 ## Contents
 
@@ -70,36 +67,32 @@ source("simulation_double_robustness.R")
 ## Main result
 
 The average treatment effect (ATE) of quitting smoking on weight change is
-approximately **3.4 kg** (95% CI 2.4–4.3 kg) across the R and Stata
-implementations, matching the article.
+about **3.4 kg** (95% CI 2.4 to 4.3) in both R and Stata, as in the article.
 
 ## Relative measures (RR and OR)
 
-`tmle_rr_or_example.R` rescales the outcome to [0,1], fits TMLE, builds the
-efficient influence functions of the potential-outcome means, applies the delta
-method to get the influence functions of log RR and log OR, and forms 95% CIs on
-the log scale that are then exponentiated. On the range-scaled outcome
-(not kg) it gives RR = 1.078 (1.058, 1.099) and OR = 1.162 (1.118, 1.208),
-in agreement with `eltmle` (CRR 1.08, MOR 1.16) and the `tmle` package.
+`tmle_rr_or_example.R` rescales the outcome to [0,1] and fits TMLE. It then
+computes the influence functions of log RR and log OR and builds the 95% CI on
+the log scale. The limits are exponentiated at the end.
+
+On the rescaled outcome (not kg): RR = 1.078 (1.058, 1.099) and
+OR = 1.162 (1.118, 1.208). `eltmle` gives CRR 1.08 and MOR 1.16.
 
 ## Simulation
 
-`simulation_double_robustness.R` runs a Monte Carlo study (n = 1000,
-B = 1000 replications) with a population ATE of 2 (computed by g-computation
-over a population of 10⁶), estimated by TMLE under four combinations of
-nuisance-model specification (Q and g each correct, or misspecified by dropping
-one confounder):
+`simulation_double_robustness.R` is a Monte Carlo study (n = 1000, B = 1000)
+with a true ATE of 2, computed by g-computation on 10⁶ observations. TMLE is run
+under four settings: Q and g each correct, or wrong because one confounder is
+dropped.
 
 | Scenario | Bias | 95% coverage |
 | --- | --- | --- |
-| Q correct, g correct | ≈ 0 | 0.96 |
-| Q correct, g misspecified | ≈ 0 | 0.93 |
-| Q misspecified, g correct | ≈ 0 | 0.98 |
+| Q correct, g correct | 0 | 0.96 |
+| Q correct, g misspecified | 0 | 0.93 |
+| Q misspecified, g correct | 0 | 0.98 |
 | Q misspecified, g misspecified | 0.71 | 0.00 |
 
-The bias stays at zero whenever at least one of the two models is correct, and
-the estimator only breaks when both are wrong — the numerical counterpart of the
-vanishing perturbation-interaction term.
+Bias is zero when at least one model is correct. It appears only when both are wrong.
 
 ![Double robustness of TMLE](simulation_double_robustness.pdf)
 
@@ -109,4 +102,4 @@ vanishing perturbation-interaction term.
 
 ## Author
 
-Miguel Ángel Luque-Fernández — [@migariane](https://github.com/migariane)
+Miguel Ángel Luque-Fernández, [@migariane](https://github.com/migariane)
