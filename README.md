@@ -17,6 +17,7 @@ and data needed to regenerate every empirical result reported in the article.
 | File | Description |
 | --- | --- |
 | `tmle_nhefs_example.R` | R analysis with the `tmle` package and Super Learner |
+| `tmle_rr_or_example.R` | Risk ratio and odds ratio: outcome rescaled to [0,1], influence function by hand, log-scale 95% CI |
 | `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
 | `simulation_double_robustness.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
@@ -48,6 +49,12 @@ R:
 source("tmle_nhefs_example.R")
 ```
 
+Relative measures (RR and OR, Section 5 of the article):
+
+```r
+source("tmle_rr_or_example.R")
+```
+
 Stata:
 
 ```stata
@@ -65,6 +72,15 @@ source("simulation_double_robustness.R")
 The average treatment effect (ATE) of quitting smoking on weight change is
 approximately **3.4 kg** (95% CI 2.4–4.3 kg) across the R and Stata
 implementations, matching the article.
+
+## Relative measures (RR and OR)
+
+`tmle_rr_or_example.R` rescales the outcome to [0,1], fits TMLE, builds the
+efficient influence functions of the potential-outcome means, applies the delta
+method to get the influence functions of log RR and log OR, and forms 95% CIs on
+the log scale that are then exponentiated. On the range-scaled outcome
+(not kg) it gives RR = 1.078 (1.058, 1.099) and OR = 1.162 (1.118, 1.208),
+in agreement with `eltmle` (CRR 1.08, MOR 1.16) and the `tmle` package.
 
 ## Simulation
 
