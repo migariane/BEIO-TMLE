@@ -1,4 +1,4 @@
-# simulation_double_robustness.R: Monte Carlo for the double robustness of TMLE
+# tmle_simulation.R: Monte Carlo for the double robustness of TMLE
 # =============================================================================
 # TMLE is consistent if the outcome model Q or the propensity model g is
 # correct. It is biased only when both are wrong.
@@ -11,7 +11,7 @@
 #   Methods : manual TMLE (logistic fluctuation), 4 misspecification scenarios.
 #   Perf.   : bias, empirical SE, mean SE, SE/SD ratio, RMSE, coverage, MCSE.
 #
-# Usage: Rscript simulation_double_robustness.R
+# Usage: Rscript tmle_simulation.R
 # =============================================================================
 
 # ---------------------------------------------------------------------------

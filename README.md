@@ -14,15 +14,11 @@ This repository has the code and data to reproduce every result in the article.
 
 | File | Description |
 | --- | --- |
-| `tmle_nhefs_example.R` | R analysis with the `tmle` package and Super Learner |
-| `tmle_rr_or_example.R` | Risk ratio and odds ratio: outcome rescaled to [0,1], influence function by hand, log-scale 95% CI |
+| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, plus risk ratio and odds ratio (outcome rescaled to [0,1], influence function by hand, log-scale 95% CI) |
 | `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
-| `simulation_double_robustness.R` | Monte Carlo simulation of TMLE double robustness |
+| `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
-| `paper/arXiv_TMLE.tex`, `paper/arXiv_TMLE.bib` | LaTeX source and bibliography of the article |
-| `paper/arXiv_TMLE.pdf` | Compiled article |
-| `paper/eltmle_bal.pdf`, `paper/simulation_double_robustness.pdf` | Figures used in the article |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
@@ -47,14 +43,10 @@ automatically:
 R:
 
 ```r
-source("tmle_nhefs_example.R")
+source("tmle_analysis.R")
 ```
 
-Relative measures (RR and OR, Section 5 of the article):
-
-```r
-source("tmle_rr_or_example.R")
-```
+This runs the ATE analysis and the relative measures (RR and OR).
 
 Stata:
 
@@ -65,7 +57,7 @@ do eltmle_nhefs.do
 Simulation:
 
 ```r
-source("simulation_double_robustness.R")
+source("tmle_simulation.R")
 ```
 
 ## Main result
@@ -75,7 +67,7 @@ about **3.4 kg** (95% CI 2.4 to 4.3) in both R and Stata, as in the article.
 
 ## Relative measures (RR and OR)
 
-`tmle_rr_or_example.R` rescales the outcome to [0,1] and fits TMLE. It then
+`tmle_analysis.R` also rescales the outcome to [0,1] and fits TMLE. It then
 computes the influence functions of log RR and log OR and builds the 95% CI on
 the log scale. The limits are exponentiated at the end.
 
@@ -84,7 +76,7 @@ OR = 1.162 (1.118, 1.208). `eltmle` gives CRR 1.08 and MOR 1.16.
 
 ## Simulation
 
-`simulation_double_robustness.R` is a Monte Carlo study (n = 1000, B = 1000)
+`tmle_simulation.R` is a Monte Carlo study (n = 1000, B = 1000)
 with a true ATE of 2, computed by g-computation on 10⁶ observations. TMLE is run
 under four settings: Q and g each correct, or wrong because one confounder is
 dropped.
