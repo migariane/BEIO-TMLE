@@ -15,8 +15,7 @@ This repository has the code and data to reproduce every result in the article.
 | File | Description |
 | --- | --- |
 | `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
-| `eltmle_nhefs.do` | Stata: ATE with the `eltmle` module |
-| `eltmle_rr_binary.do` | Stata: risk ratio and odds ratio with `eltmle` |
+| `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module and two Super Learner libraries: ATE, covariate balance, positivity plot, risk ratio and odds ratio |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
@@ -25,20 +24,19 @@ This repository has the code and data to reproduce every result in the article.
 ## Data
 
 The data are the NHEFS (NHANES I Epidemiologic Follow-up Study) cohort, public
-and distributed with the `causaldata` package. The scripts download them
-automatically:
+and distributed with the `causaldata` package:
 
-- **R:** `causaldata::nhefs_complete`
-- **Stata:** `ssc install causaldata` and `causaldata nhefs_complete, use clear download`
-
-`nhefs.dta` is included so the Stata script also runs offline.
+- **R:** `causaldata::nhefs_complete`, loaded from the package.
+- **Stata:** `nhefs.dta`, included here with the same data (`sex`, `race`, `exercise` and
+  `active` are coded from 1 instead of 0). If the file is not in the working directory,
+  the script downloads the data with `causaldata`.
 
 ## Software requirements
 
 - **R:** `tmle`, `SuperLearner`, `glmnet`, `ranger` and `causaldata` for the analysis;
   `ggplot2` and `dplyr` for the simulation (all on CRAN).
-- **Stata:** `eltmle` (≥ 4.0.4, `github install migariane/eltmle`) and
-  `causaldata` (`ssc install causaldata`).
+- **Stata:** `eltmle` (≥ 4.0.4, `github install migariane/eltmle`), which calls R, and
+  `causaldata` (`ssc install causaldata`) only if `nhefs.dta` is not available.
 
 ## Reproduce
 
@@ -51,12 +49,10 @@ source("tmle_analysis.R")   # ATE, RR, OR and E-values
 Stata:
 
 ```stata
-do eltmle_rr_binary.do
-do eltmle_nhefs.do
+do eltmle_analysis.do
 ```
 
-The first script gives the RR and OR and the second the ATE. Run them in this order,
-because `eltmle_nhefs.do` closes Stata when it finishes.
+It gives the ATE, RR and OR. The ATE with the `tmleglsrf` library takes several minutes.
 
 Simulation:
 
@@ -64,18 +60,19 @@ Simulation:
 source("tmle_simulation.R")
 ```
 
-Both R scripts print their results and save them in `_outputs/`.
+All scripts print their results and save them in `_outputs/`.
 
 ## Main result
 
 The average treatment effect (ATE) of quitting smoking on weight change is
-**3.37 kg** in R (95% CI 2.50 to 4.24) and **3.34 kg** in Stata with the default
-library (95% CI 2.38 to 4.30), as in the article.
+**3.37 kg** in R (95% CI 2.50 to 4.24). In Stata it is **3.34 kg** with the default
+library (95% CI 2.38 to 4.30) and **3.43 kg** with `tmleglsrf` (95% CI 2.49 to 4.36),
+as in the article.
 
 ## Relative measures (RR and OR)
 
-`tmle_analysis.R` (section 7) and `eltmle_rr_binary.do` estimate the risk ratio and
-the odds ratio for a binary outcome: a weight gain of 10 kg or more. The R script
+`tmle_analysis.R` (section 7) and `eltmle_analysis.do` (section 4) estimate the risk ratio
+and the odds ratio for a binary outcome: a weight gain of 10 kg or more. The R script
 also computes the influence functions of log RR and log OR by hand and builds the
 95% CI on the log scale.
 
