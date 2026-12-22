@@ -1,6 +1,4 @@
-# Ancillary files
-
-Copy of the public repository <https://github.com/migariane/BEIO-TMLE>.
+# BEIO-TMLE
 
 Replication code for the article
 
@@ -19,6 +17,7 @@ This repository has the code and data to reproduce every result in the article.
 | `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
 | `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module, two Super Learner libraries and a cross-validated fit (`cvtmle`): ATE, covariate balance, positivity plot, risk ratio and odds ratio |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
+| `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
@@ -101,6 +100,8 @@ dropped.
 
 The bias of TMLE is zero when at least one model is correct. It appears only when both
 are wrong.
+
+![Double robustness of TMLE](simulation_double_robustness.pdf)
 
 ## License
 
