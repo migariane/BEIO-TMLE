@@ -1,7 +1,7 @@
 * ============================================================================
 *  eltmle (>= 4.0.4): TMLE + Super Learner for the ATE of smoking cessation
 *  (qsmk) on weight change (wt82_71), NHEFS.
-*  Mirror of the R analysis (tmle_nhefs_example.R).
+*  Mirror of the R analysis (tmle_analysis.R).
 *
 *  Installation (once):
 *      net install github, from("https://haghish.github.io/github/")

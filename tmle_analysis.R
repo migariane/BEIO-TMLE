@@ -1,7 +1,6 @@
 # ============================================================================
 #  Reproducible analysis: TMLE + Super Learner for the average treatment effect
-#  (ATE), risk ratio (RR) and odds ratio (OR) of smoking cessation (qsmk) on
-#  weight change (wt82_71), NHEFS.
+#  (ATE) of smoking cessation (qsmk) on weight change (wt82_71), NHEFS.
 #
 #  Replication code for the article:
 #  "The mathematics behind targeted maximum likelihood estimation for
@@ -12,8 +11,8 @@
 #  Data: causaldata::nhefs_complete (NHANES I Epidemiologic Follow-up Study).
 #  Public and free (causaldata package, CRAN).
 #
-#  Target parameters: ATE = E[Y(1) - Y(0)] (kg); RR and OR on the outcome
-#  rescaled to [0,1] (as eltmle does).
+#  Target parameter: ATE = E[Y(1) - Y(0)] (kg). For the risk ratio and the
+#  odds ratio see tmle_rr_binary_example.R.
 #  Identifying assumptions: consistency, positivity, conditional
 #  exchangeability (no unmeasured confounding), no interference.
 #
@@ -131,71 +130,26 @@ cat("both the exposure and the outcome by a risk ratio of ~", round(e_pt, 2),
     "\n(each, conditional on the measured covariates) to fully explain away the effect.\n")
 
 # ---------------------------------------------------------------------------
-# 8. Relative measures: seed reset and outcome rescaled to [0,1]
+# 8. The [0,1] rescaling of a bounded continuous outcome (ATE only)
 # ---------------------------------------------------------------------------
-# Y^s = (Y - a) / (b - a). The seed is reset so this block gives the same
-# results when run on its own.
+# Y^s = (Y - a) / (b - a). The ATE and its SE return to kg when multiplied by
+# (b - a). The seed is reset so that the fit matches section 3.
+# RR and OR are estimated for a binary outcome in tmle_rr_binary_example.R.
 set.seed(20261219)
-
 a <- min(d$wt82_71); b <- max(d$wt82_71)
 Ys <- (d$wt82_71 - a) / (b - a)
-cat("\nOutcome range [", a, ",", b, "]\n")
-
-# ---------------------------------------------------------------------------
-# 9. TMLE fit on the scaled outcome and package-native RR and OR
-# ---------------------------------------------------------------------------
 fit_s <- tmle(Y = Ys, A = d$qsmk, W = d[, Wvars, drop = FALSE],
               Q.SL.library = sl_lib, g.SL.library = sl_lib,
-              gbound = 0.025, family = "gaussian")   # same fit as the ATE
-cat("\n--- tmle package (scaled outcome), ATE in kg ---\n")
-print(fit_s$estimates$ATE$psi * (b - a))
-
-# Package-native RR/OR need a [0,1] outcome declared as binomial
-fit_b <- tmle(Y = Ys, A = d$qsmk, W = d[, Wvars, drop = FALSE],
-              Q.SL.library = sl_lib, g.SL.library = sl_lib,
-              gbound = 0.025, family = "binomial")
-cat("\n--- tmle package, family = binomial ---\n")
-for (m in c("RR", "OR")) {
-  e <- fit_b$estimates[[m]]
-  cat(m, ":", round(e$psi, 4), " CI", round(e$CI, 4),
-      " SE(log) =", round(sqrt(e$var.log.psi), 5), "\n")
-}
+              gbound = 0.025, family = "gaussian")
+psi_s <- fit_s$estimates$ATE$psi
+se_s  <- sqrt(fit_s$estimates$ATE$var.psi)
+cat("\nOutcome range [", a, ",", b, "]\n")
+cat("Scaled ATE =", round(psi_s, 5), " SE =", round(se_s, 5), "\n")
+cat("Back in kg: ATE =", round(psi_s * (b - a), 3),
+    " SE =", round(se_s * (b - a), 3), "\n")
 
 # ---------------------------------------------------------------------------
-# 10. Efficient influence function by hand: potential-outcome means
-# ---------------------------------------------------------------------------
-A  <- d$qsmk
-g1 <- fit_s$g$g1W
-Q  <- fit_s$Qstar                     # columns: Q(0,W), Q(1,W) (targeted)
-Q0 <- Q[, 1]; Q1 <- Q[, 2]
-Qa <- ifelse(A == 1, Q1, Q0)
-D1 <- A / g1 * (Ys - Qa) + Q1 - mean(Q1)
-D0 <- (1 - A) / (1 - g1) * (Ys - Qa) + Q0 - mean(Q0)
-p1 <- mean(Q1); p0 <- mean(Q0)
-
-# ---------------------------------------------------------------------------
-# 11. RR and OR: influence functions on the log scale and 95% CI
-# ---------------------------------------------------------------------------
-# Step 1-2: estimates and log-scale point estimates
-RR <- p1 / p0; OR <- (p1 / (1 - p1)) / (p0 / (1 - p0))
-# Step 3: influence function on the log scale (delta method)
-Dlrr <- D1 / p1 - D0 / p0
-Dlor <- D1 / (p1 * (1 - p1)) - D0 / (p0 * (1 - p0))
-# Step 4: SE on the log scale
-se_lrr <- sqrt(var(Dlrr) / n); se_lor <- sqrt(var(Dlor) / n)
-# Steps 5-6: CI on the log scale, then back-transform
-ci_log <- function(est, se) exp(log(est) + c(-1, 1) * qnorm(0.975) * se)
-res_rel <- rbind(
-  RR = c(est = RR, log_est = log(RR), se_log = se_lrr, ci_log(RR, se_lrr)),
-  OR = c(est = OR, log_est = log(OR), se_log = se_lor, ci_log(OR, se_lor)))
-colnames(res_rel)[4:5] <- c("lo", "hi")
-cat("\n--- manual EIF / delta method ---\n")
-cat("psi1 =", p1, " psi0 =", p0, " ATE(scaled) =", p1 - p0,
-    " ATE(kg) =", (p1 - p0) * (b - a), "\n")
-print(round(res_rel, 4))
-
-# ---------------------------------------------------------------------------
-# 12. Save results and environment
+# 9. Save results and environment
 # ---------------------------------------------------------------------------
 outdir <- "output"
 if (!dir.exists(outdir)) dir.create(outdir)
@@ -232,9 +186,6 @@ cat("Weights g:", paste(names(fit$g$coef), round(fit$g$coef, 4),
                       sep = "=", collapse = "  "), "\n")
 cat("E-value (point) =", round(e_pt, 2), "; E-value (CI) =", round(e_ci, 2), "\n")
 sink()
-
-write.csv(data.frame(measure = rownames(res_rel), round(res_rel, 5)),
-          file.path(outdir, "resultados_RR_OR.csv"), row.names = FALSE)
 
 writeLines(capture.output(sessionInfo()),
            file.path(outdir, "sessionInfo.txt"))

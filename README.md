@@ -14,8 +14,10 @@ This repository has the code and data to reproduce every result in the article.
 
 | File | Description |
 | --- | --- |
-| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, plus risk ratio and odds ratio (outcome rescaled to [0,1], influence function by hand, log-scale 95% CI) |
-| `eltmle_nhefs.do` | Stata analysis with the `eltmle` module |
+| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, E-value and the [0,1] rescaling |
+| `tmle_rr_binary_example.R` | R: risk ratio and odds ratio for a weight gain of 10 kg or more, with the influence functions by hand |
+| `eltmle_nhefs.do` | Stata: ATE with the `eltmle` module |
+| `eltmle_rr_binary.do` | Stata: risk ratio and odds ratio with `eltmle` |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
@@ -43,16 +45,19 @@ automatically:
 R:
 
 ```r
-source("tmle_analysis.R")
+source("tmle_analysis.R")            # ATE
+source("tmle_rr_binary_example.R")   # RR and OR
 ```
-
-This runs the ATE analysis and the relative measures (RR and OR).
 
 Stata:
 
 ```stata
+do eltmle_rr_binary.do
 do eltmle_nhefs.do
 ```
+
+The first script gives the RR and OR and the second the ATE. Run them in this order,
+because `eltmle_nhefs.do` closes Stata when it finishes.
 
 Simulation:
 
@@ -67,12 +72,16 @@ about **3.4 kg** (95% CI 2.4 to 4.3) in both R and Stata, as in the article.
 
 ## Relative measures (RR and OR)
 
-`tmle_analysis.R` also rescales the outcome to [0,1] and fits TMLE. It then
-computes the influence functions of log RR and log OR and builds the 95% CI on
-the log scale. The limits are exponentiated at the end.
+`tmle_rr_binary_example.R` and `eltmle_rr_binary.do` estimate the risk ratio and
+the odds ratio for a binary outcome: a weight gain of 10 kg or more. The R script
+also computes the influence functions of log RR and log OR by hand and builds the
+95% CI on the log scale.
 
-On the rescaled outcome (not kg): RR = 1.078 (1.058, 1.099) and
-OR = 1.162 (1.118, 1.208). `eltmle` gives CRR 1.08 and MOR 1.16.
+| Implementation | Risk if all quit | Risk if none quit | RR (95% CI) | OR (95% CI) |
+| --- | --- | --- | --- | --- |
+| R (`tmle`, and by hand) | 0.268 | 0.092 | 2.91 (2.31, 3.67) | 3.61 (2.72, 4.79) |
+| Stata (`eltmle`, default) | 0.269 | 0.093 | 2.90 (2.27, 3.72) | 3.60 (2.65, 4.90) |
+| Stata (`eltmle`, `tmleglsrf`) | 0.267 | 0.094 | 2.85 (2.29, 3.54) | 3.52 (2.70, 4.59) |
 
 ## Simulation
 
