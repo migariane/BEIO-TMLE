@@ -15,7 +15,7 @@ This repository has the code and data to reproduce every result in the article.
 | File | Description |
 | --- | --- |
 | `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
-| `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module, two Super Learner libraries and a cross-validated fit (`cvtmle`): ATE, covariate balance, positivity plot, risk ratio and odds ratio |
+| `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module, two Super Learner libraries and their cross-validated versions (`cvtmle`, `cvtmleglsrf`): ATE, covariate balance, positivity plot, risk ratio and odds ratio |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
@@ -38,7 +38,7 @@ and distributed with the `causaldata` package:
 
 - **R:** `tmle`, `SuperLearner`, `glmnet`, `ranger` and `causaldata` for the analysis;
   `ggplot2` and `dplyr` for the simulation (all on CRAN).
-- **Stata:** `eltmle` (≥ 4.0.4, `github install migariane/eltmle`), which calls R, and
+- **Stata:** `eltmle` (4.0.4 of 22 December 2026 or later, `github install migariane/eltmle`; update earlier copies), which calls R, and
   `causaldata` (`ssc install causaldata`) only if `nhefs.dta` is not available.
 
 ## Reproduce
@@ -55,7 +55,7 @@ Stata:
 do eltmle_analysis.do
 ```
 
-It gives the ATE, RR and OR. The ATE with the `tmleglsrf` library takes several minutes.
+It gives the ATE, RR and OR. The `cvtmleglsrf` fits take several minutes each.
 
 Simulation:
 
@@ -76,9 +76,10 @@ All scripts print their results and save them in `_outputs/`.
 
 The average treatment effect (ATE) of quitting smoking on weight change is
 **3.37 kg** in R (95% CI 2.50 to 4.24). In Stata it is **3.34 kg** with the default
-library (95% CI 2.38 to 4.30) and **3.43 kg** with `tmleglsrf` (95% CI 2.49 to 4.36),
-and **3.36 kg** with the cross-validated `cvtmle` (95% CI 2.33 to 4.39), as in the article.
-`cvtmle` splits the sample at random, so the script sets `seed(1)`.
+library (95% CI 2.38 to 4.30), **3.40 kg** with `tmleglsrf` (95% CI 2.49 to 4.30),
+**3.36 kg** with the cross-validated `cvtmle` (95% CI 2.33 to 4.39) and **3.40 kg** with
+`cvtmleglsrf` (95% CI 2.40 to 4.40), as in the article.
+The cross-validated options split the sample at random, so the script sets `seed(1)`.
 
 ## Relative measures (RR and OR)
 
@@ -93,6 +94,7 @@ also computes the influence functions of log RR and log OR by hand and builds th
 | Stata (`eltmle`, default) | 0.269 | 0.093 | 2.90 (2.27, 3.72) | 3.60 (2.65, 4.90) |
 | Stata (`eltmle`, `tmleglsrf`) | 0.267 | 0.094 | 2.85 (2.29, 3.54) | 3.52 (2.70, 4.59) |
 | Stata (`eltmle`, `cvtmle`) | 0.273 | 0.092 | 2.96 (2.28, 3.83) | 3.69 (2.67, 5.11) |
+| Stata (`eltmle`, `cvtmleglsrf`) | 0.270 | 0.092 | 2.94 (2.27, 3.79) | 3.65 (2.65, 5.03) |
 
 ## Simulation
 
