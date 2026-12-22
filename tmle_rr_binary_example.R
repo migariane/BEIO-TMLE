@@ -32,5 +32,9 @@ print(round(res, 4))
 cat("\n--- tmle package ---\n")
 for (m in c("ATE", "RR", "OR"))
   cat(m, round(fit$estimates[[m]]$psi, 4), round(fit$estimates[[m]]$CI, 4), "\n")
+# E-value for the RR: point estimate and CI limit closest to the null
+evalue <- function(rr) rr + sqrt(rr * (rr - 1))
+cat("\nE-value RR:", round(evalue(res["RR", "est"]), 2),
+    " CI limit:", round(evalue(res["RR", "lo"]), 2), "\n")
 dir.create("output", showWarnings = FALSE)
 write.csv(round(res, 5), file.path("output", "results_RR_OR_binary.csv"))

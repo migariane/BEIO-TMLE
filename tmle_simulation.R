@@ -8,7 +8,9 @@
 #   DGP     : W1, W2 ~ N(0,1); A ~ Bernoulli(logit = -0.5 + 0.8 W1 + 0.8 W2);
 #             Y = 1 + 2 A + W1 + W2 + eps, eps ~ N(0,1).
 #   Estimand: ATE = E[Y(1)] - E[Y(0)].
-#   Methods : manual TMLE (logistic fluctuation), 4 misspecification scenarios.
+#   Methods : manual TMLE (logistic fluctuation), with the plug-in
+#             (g-computation) and IPW estimators as comparators on the same
+#             data and nuisance fits; 4 misspecification scenarios.
 #   Perf.   : bias, empirical SE, mean SE, SE/SD ratio, RMSE, coverage, MCSE.
 #
 # Usage: Rscript tmle_simulation.R
@@ -114,7 +116,11 @@ estimate_ate_tmle <- function(d, Q_correct, g_correct) {
   D   <- (d$A / g - (1 - d$A) / (1 - g)) * (d$Y - QAf) + Q1f - Q0f - psi
   se  <- sqrt(var(D) / nrow(d))
 
-  c(est = psi, se = se,
+  # comparators: same data, same nuisance fits (no random numbers used)
+  plugin <- mean(Q1 - Q0)
+  ipw    <- mean(d$A * d$Y / g - (1 - d$A) * d$Y / (1 - g))
+
+  c(est = psi, se = se, plugin = plugin, ipw = ipw,
     converged = as.integer(is.finite(eps) && is.finite(psi) && is.finite(se)))
 }
 
@@ -135,8 +141,8 @@ scenarios <- data.frame(
 
 raw <- vector("list", nrow(scenarios))
 for (s in seq_len(nrow(scenarios))) {
-  est <- matrix(NA_real_, nrow = N_REP, ncol = 4,
-                dimnames = list(NULL, c("scenario", "est", "se", "converged")))
+  est <- matrix(NA_real_, nrow = N_REP, ncol = 6,
+                dimnames = list(NULL, c("scenario", "est", "se", "plugin", "ipw", "converged")))
   for (r in seq_len(N_REP)) {
     fit <- estimate_ate_tmle(generate_data(n), scenarios$Q[s], scenarios$g[s])
     est[r, ] <- c(s, fit)
@@ -163,6 +169,10 @@ summ <- raw_df %>%
     coverage    = mean((est - 1.96 * se < pop_ate) & (est + 1.96 * se > pop_ate)),
     mcse_bias   = sd(est) / sqrt(n_reps),
     mcse_cov    = sqrt(coverage * (1 - coverage) / n_reps),
+    bias_plugin = mean(plugin) - pop_ate,
+    bias_ipw    = mean(ipw) - pop_ate,
+    sd_plugin   = sd(plugin),
+    sd_ipw      = sd(ipw),
     .groups     = "drop"
   ) %>%
   mutate(

@@ -68,7 +68,8 @@ source("tmle_simulation.R")
 ## Main result
 
 The average treatment effect (ATE) of quitting smoking on weight change is
-about **3.4 kg** (95% CI 2.4 to 4.3) in both R and Stata, as in the article.
+**3.37 kg** in R (95% CI 2.50 to 4.24) and **3.34 kg** in Stata with the default
+library (95% CI 2.38 to 4.30), as in the article.
 
 ## Relative measures (RR and OR)
 
@@ -90,14 +91,15 @@ with a true ATE of 2, computed by g-computation on 10⁶ observations. TMLE is r
 under four settings: Q and g each correct, or wrong because one confounder is
 dropped.
 
-| Scenario | Bias | 95% coverage |
-| --- | --- | --- |
-| Q correct, g correct | 0 | 0.96 |
-| Q correct, g misspecified | 0 | 0.93 |
-| Q misspecified, g correct | 0 | 0.98 |
-| Q misspecified, g misspecified | 0.71 | 0.00 |
+| Scenario | Bias, plug-in | Bias, IPW | Bias, TMLE | TMLE 95% coverage |
+| --- | --- | --- | --- | --- |
+| Q correct, g correct | 0.00 | 0.01 | 0.00 | 0.96 |
+| Q correct, g misspecified | 0.00 | 0.71 | 0.00 | 0.93 |
+| Q misspecified, g correct | 0.70 | 0.00 | 0.00 | 0.98 |
+| Q misspecified, g misspecified | 0.70 | 0.71 | 0.71 | 0.00 |
 
-Bias is zero when at least one model is correct. It appears only when both are wrong.
+The bias of TMLE is zero when at least one model is correct. It appears only when both
+are wrong.
 
 ![Double robustness of TMLE](simulation_double_robustness.pdf)
 
