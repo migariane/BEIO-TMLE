@@ -19,6 +19,8 @@ This repository has the code and data to reproduce every result in the article.
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
+| `tmle_simulation_binary.R` | Monte Carlo simulation of the log-scale RR and OR intervals (binary outcome) |
+| `simulation_binary_summary.csv` | Results of the binary-outcome simulation |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
@@ -57,7 +59,8 @@ It gives the ATE, RR and OR. The ATE with the `tmleglsrf` library takes several 
 Simulation:
 
 ```r
-source("tmle_simulation.R")
+source("tmle_simulation.R")          # ATE, double robustness
+source("tmle_simulation_binary.R")   # RR and OR intervals
 ```
 
 All scripts print their results and save them in `_outputs/`.
@@ -102,6 +105,18 @@ The bias of TMLE is zero when at least one model is correct. It appears only whe
 are wrong.
 
 ![Double robustness of TMLE](simulation_double_robustness.pdf)
+
+`tmle_simulation_binary.R` (n = 1000, B = 5000) uses a binary outcome with a true RR of 2.72
+and a true OR of 3.28, and checks the 95% intervals built on the log scale.
+
+| Scenario | Bias, log RR | Coverage, RR | Bias, log OR | Coverage, OR |
+| --- | --- | --- | --- | --- |
+| Q correct, g correct | 0.01 | 0.94 | 0.01 | 0.95 |
+| Q correct, g misspecified | 0.01 | 0.91 | 0.00 | 0.92 |
+| Q misspecified, g correct | 0.01 | 0.95 | 0.01 | 0.95 |
+| Q misspecified, g misspecified | 0.35 | 0.52 | 0.42 | 0.48 |
+
+With g misspecified the estimates are nearly unbiased, but the intervals are too narrow.
 
 ## License
 
