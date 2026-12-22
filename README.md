@@ -1,4 +1,6 @@
-# BEIO-TMLE
+# Ancillary files
+
+Copy of the public repository <https://github.com/migariane/BEIO-TMLE>.
 
 Replication code for the article
 
@@ -15,9 +17,8 @@ This repository has the code and data to reproduce every result in the article.
 | File | Description |
 | --- | --- |
 | `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
-| `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module and two Super Learner libraries: ATE, covariate balance, positivity plot, risk ratio and odds ratio |
+| `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module, two Super Learner libraries and a cross-validated fit (`cvtmle`): ATE, covariate balance, positivity plot, risk ratio and odds ratio |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
-| `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
@@ -67,7 +68,8 @@ All scripts print their results and save them in `_outputs/`.
 The average treatment effect (ATE) of quitting smoking on weight change is
 **3.37 kg** in R (95% CI 2.50 to 4.24). In Stata it is **3.34 kg** with the default
 library (95% CI 2.38 to 4.30) and **3.43 kg** with `tmleglsrf` (95% CI 2.49 to 4.36),
-as in the article.
+and **3.36 kg** with the cross-validated `cvtmle` (95% CI 2.33 to 4.39), as in the article.
+`cvtmle` splits the sample at random, so the script sets `seed(1)`.
 
 ## Relative measures (RR and OR)
 
@@ -81,6 +83,7 @@ also computes the influence functions of log RR and log OR by hand and builds th
 | R (`tmle`, and by hand) | 0.268 | 0.092 | 2.91 (2.31, 3.67) | 3.61 (2.72, 4.79) |
 | Stata (`eltmle`, default) | 0.269 | 0.093 | 2.90 (2.27, 3.72) | 3.60 (2.65, 4.90) |
 | Stata (`eltmle`, `tmleglsrf`) | 0.267 | 0.094 | 2.85 (2.29, 3.54) | 3.52 (2.70, 4.59) |
+| Stata (`eltmle`, `cvtmle`) | 0.273 | 0.092 | 2.96 (2.28, 3.83) | 3.69 (2.67, 5.11) |
 
 ## Simulation
 
@@ -98,8 +101,6 @@ dropped.
 
 The bias of TMLE is zero when at least one model is correct. It appears only when both
 are wrong.
-
-![Double robustness of TMLE](simulation_double_robustness.pdf)
 
 ## License
 

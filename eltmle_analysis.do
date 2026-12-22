@@ -19,8 +19,9 @@
 *   Assumptions: consistency, positivity, conditional exchangeability (no
 *                unmeasured confounding), no interference.
 *   Methods    : TMLE (eltmle >= 4.0.4) with two Super Learner libraries for the
-*                outcome model Q and the propensity model g; covariate balance
-*                and positivity plot.
+*                outcome model Q and the propensity model g, and a cross-validated
+*                TMLE (10 folds) with the default library; covariate balance and
+*                positivity plot.
 *
 * Requirements: R (called by eltmle) and, once,
 *   net install github, from("https://haghish.github.io/github/")
@@ -38,14 +39,18 @@ clear all
 set more off
 
 local gain_kg 10                 // threshold of the binary outcome (kg)
+local cv_seed 1                  // seed of the fold split of cvtmle
 
 local out_dir "_outputs"
 capture mkdir "`out_dir'"
 
-* Super Learner libraries, used for both Q and g
+* Estimators; the Super Learner library is used for both Q and g
 *   tmle      : SL.glm, SL.step, SL.glm.interaction (default)
 *   tmleglsrf : the default plus SL.gam, SL.glmnet (lasso) and SL.randomForest
-local libraries tmle tmleglsrf
+*   cvtmle    : the default library, with Q and g fitted on nine folds and
+*               evaluated on the tenth. The result depends on the random split,
+*               so the seed is set explicitly.
+local libraries tmle tmleglsrf cvtmle
 
 * one row per estimand and library
 tempname results
@@ -83,8 +88,9 @@ tabulate `A' gain10, row nokey
 * With this continuous outcome tmleglsrf takes several minutes.
 foreach library of local libraries {
     local bal = cond("`library'" == "tmle", "bal", "")
+    local seed = cond("`library'" == "cvtmle", "seed(`cv_seed')", "")
     display _newline "--- ATE (kg): `library' ---"
-    eltmle wt82_71 `A' `W', `library' `bal'
+    eltmle wt82_71 `A' `W', `library' `bal' `seed'
     post `results' ("ATE (kg)") ("Weight change (kg)") ("`library'") ///
         (r(ATEtmle)) (r(ATE_SE_tmle)) (r(ATE_LCIa)) (r(ATE_UCIa))
     if "`bal'" != "" {
@@ -99,7 +105,8 @@ foreach library of local libraries {
 * built on the log scale and exponentiated.
 foreach library of local libraries {
     display _newline "--- Weight gain of `gain_kg' kg or more: `library' ---"
-    eltmle gain10 `A' `W', `library'
+    local seed = cond("`library'" == "cvtmle", "seed(`cv_seed')", "")
+    eltmle gain10 `A' `W', `library' `seed'
     local outcome "Weight gain >= `gain_kg' kg"
     post `results' ("RD") ("`outcome'") ("`library'") ///
         (r(ATEtmle)) (r(ATE_SE_tmle)) (r(ATE_LCIa)) (r(ATE_UCIa))
