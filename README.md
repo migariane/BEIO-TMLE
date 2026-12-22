@@ -21,7 +21,6 @@ This repository has the code and data to reproduce every result in the article.
 | `simulation_summary.csv` | Simulation results (bias, Monte Carlo SE, coverage) |
 | `tmle_simulation_binary.R` | Monte Carlo simulation of the log-scale RR and OR intervals (binary outcome) |
 | `simulation_binary_summary.csv` | Results of the binary-outcome simulation |
-| `tmle_checks.R` | Supporting calculations: large-sample SE/SD ratio when the outcome model is wrong, and ATE by covariate coding, library and seed |
 | `nhefs.dta` | NHEFS data, complete cases (n = 1,566) |
 
 ## Data
@@ -62,12 +61,6 @@ Simulation:
 ```r
 source("tmle_simulation.R")          # ATE, double robustness
 source("tmle_simulation_binary.R")   # RR and OR intervals
-```
-
-Supporting calculations (a few minutes):
-
-```r
-source("tmle_checks.R")              # SE/SD ratio; coding, library and seed
 ```
 
 All scripts print their results and save them in `_outputs/`.
