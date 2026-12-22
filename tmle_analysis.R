@@ -1,193 +1,230 @@
-# ============================================================================
-#  Reproducible analysis: TMLE + Super Learner for the average treatment effect
-#  (ATE) of smoking cessation (qsmk) on weight change (wt82_71), NHEFS.
+# tmle_analysis.R: TMLE for the effect of smoking cessation on weight (NHEFS)
+# =============================================================================
+# Reproduces the R results of the article: the ATE on weight change, and the
+# risk ratio (RR) and odds ratio (OR) for a weight gain of 10 kg or more.
 #
-#  Replication code for the article:
-#  "The mathematics behind targeted maximum likelihood estimation for
-#   epidemiological research: double robustness, Super Learner and relative
-#   effect measures with R and Stata".
-#  Miguel Angel Luque-Fernandez.
+# ANALYSIS
+#   Aims       : estimate the effect of quitting smoking on weight, 1971-1982.
+#   Data       : causaldata::nhefs_complete (public; complete cases, n = 1566).
+#   Exposure   : A = qsmk (1 = quit smoking, 0 = kept smoking).
+#   Outcomes   : wt82_71 (weight change, kg) for the ATE;
+#                gain10 = 1 if wt82_71 >= 10 kg for the RD, RR and OR.
+#   Confounders: W = nine baseline covariates measured before the exposure.
+#   Estimands  : ATE = E[Y(1)] - E[Y(0)]; RR = psi1 / psi0;
+#                OR = odds(psi1) / odds(psi0), with psi_a = E[Y(a)].
+#   Assumptions: consistency, positivity, conditional exchangeability (no
+#                unmeasured confounding), no interference.
+#   Methods    : TMLE (tmle package) with Super Learner for the outcome model Q
+#                and the propensity model g; influence functions of log RR and
+#                log OR by hand; E-values for unmeasured confounding.
 #
-#  Data: causaldata::nhefs_complete (NHANES I Epidemiologic Follow-up Study).
-#  Public and free (causaldata package, CRAN).
-#
-#  Target parameter: ATE = E[Y(1) - Y(0)] (kg). For the risk ratio and the
-#  odds ratio see tmle_rr_binary_example.R.
-#  Identifying assumptions: consistency, positivity, conditional
-#  exchangeability (no unmeasured confounding), no interference.
-#
-#  Estimator: TMLE with Super Learner for the outcome (Q) and propensity (g)
-#  models; doubly robust and locally efficient.
-# ============================================================================
-
-suppressMessages({
-  library(tmle)
-  library(SuperLearner)
-  library(causaldata)
-})
-
-set.seed(20261219)               # fixed seed -> reproducibility
+# Usage: Rscript tmle_analysis.R
+# =============================================================================
 
 # ---------------------------------------------------------------------------
-# 1. Data and variables
+# 1. Setup
 # ---------------------------------------------------------------------------
-d <- causaldata::nhefs_complete
+suppressMessages(library(tmle))
+suppressMessages(library(SuperLearner))
+suppressMessages(library(causaldata))
 
-# A: qsmk     (1 = quit smoking, 0 = kept smoking)
-# Y: wt82_71  (weight change 1971-1982, in kg)
-# W: baseline confounders (measured before treatment)
-Wvars <- c("sex", "race", "age", "school",
-           "smokeintensity", "smokeyrs", "exercise", "active", "wt71")
+SEED    <- 20261219              # set before every fit (YYYYMMDD)
+G_BOUND <- 0.025                 # truncates g to [0.025, 0.975]
+GAIN_KG <- 10                    # threshold of the binary outcome (kg)
 
-n <- nrow(d)
-cat("N =", n, "\n")
-cat("Exposure qsmk (1 = quit smoking):\n")
-print(table(Exposure = d$qsmk))
+out_dir <- "_outputs"
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-# Descriptive statistics of the outcome, overall and by exposure group
-cat("\nOutcome wt82_71 (kg) overall: mean =", round(mean(d$wt82_71), 3),
-    " SD =", round(sd(d$wt82_71), 3), "\n")
-cat("\nWeight change by exposure group:\n")
-print(tapply(d$wt82_71, d$qsmk,
-             function(x) c(n = length(x), mean = mean(x), sd = sd(x))))
-
-crude <- mean(d$wt82_71[d$qsmk == 1]) - mean(d$wt82_71[d$qsmk == 0])
-cat("\nCrude (unadjusted) difference:", round(crude, 3), "kg\n")
-
-# ---------------------------------------------------------------------------
-# 2. Super Learner: ensemble of candidate algorithms
-# ---------------------------------------------------------------------------
-# SL.mean     -> overall mean (null/intercept model): ALWAYS include it, as it
-#                keeps the ensemble well-defined when the CV risk is identical
-#                across the other candidates.
-# SL.glm      -> linear/logistic regression (parametric model).
-# SL.glmnet   -> penalised regression (lasso/ridge, elastic net).
-# SL.ranger   -> random forest (flexible machine learning).
+# Super Learner library, used for both Q and g
+#   SL.mean   : overall mean (null model); keeps the ensemble well defined when
+#               the other candidates have the same cross-validated risk
+#   SL.glm    : linear or logistic regression (parametric model)
+#   SL.glmnet : penalised regression (lasso)
+#   SL.ranger : random forest (flexible machine learning)
 sl_lib <- c("SL.mean", "SL.glm", "SL.glmnet", "SL.ranger")
 
 # ---------------------------------------------------------------------------
-# 3. TMLE estimation (Q and g fitted with Super Learner)
+# 2. Data
 # ---------------------------------------------------------------------------
-fit <- tmle(Y        = d$wt82_71,          # continuous outcome
-            A        = d$qsmk,             # binary exposure
-            W        = d[, Wvars, drop = FALSE],
-            Q.SL.library = sl_lib,         # outcome model Q
-            g.SL.library = sl_lib,         # propensity model g
-            gbound   = 0.025)              # truncates g to [0.025, 0.975]
+d <- causaldata::nhefs_complete
+
+W_vars <- c("sex", "race", "age", "school", "smokeintensity",
+            "smokeyrs", "exercise", "active", "wt71")
+
+n      <- nrow(d)
+A      <- d$qsmk
+W      <- d[, W_vars]
+Y      <- d$wt82_71                       # continuous outcome (kg)
+gain10 <- as.integer(Y >= GAIN_KG)        # binary outcome
+
+crude_ate <- mean(Y[A == 1]) - mean(Y[A == 0])
+crude_rr  <- mean(gain10[A == 1]) / mean(gain10[A == 0])
+
+cat(sprintf("N = %d (quit smoking: %d, kept smoking: %d)\n",
+            n, sum(A == 1), sum(A == 0)))
+cat("\nWeight change (kg) by exposure group:\n")
+print(t(sapply(split(Y, A), function(y) c(n = length(y), mean = mean(y), sd = sd(y)))),
+      digits = 4)
+cat(sprintf("Crude difference: %.3f kg\n", crude_ate))
+cat(sprintf("\nWeight gain of %d kg or more: %d of %d quitters (%.1f%%), %d of %d non-quitters (%.1f%%)\n",
+            GAIN_KG,
+            sum(gain10[A == 1]), sum(A == 1), 100 * mean(gain10[A == 1]),
+            sum(gain10[A == 0]), sum(A == 0), 100 * mean(gain10[A == 0])))
+cat(sprintf("Crude risk ratio: %.2f\n", crude_rr))
 
 # ---------------------------------------------------------------------------
-# 4. Results
+# 3. Functions
 # ---------------------------------------------------------------------------
-psi <- fit$estimates$ATE$psi              # ATE (mean difference)
-se  <- sqrt(fit$estimates$ATE$var.psi)    # standard error (influence function)
-ci  <- fit$estimates$ATE$CI               # 95% CI
+# TMLE with Super Learner for Q and g. The seed is set before each fit, so the
+# cross-validation folds are the same for every outcome and each result can be
+# reproduced on its own.
+fit_tmle <- function(y, family) {
+  set.seed(SEED)
+  tmle(Y = y, A = A, W = W,
+       Q.SL.library = sl_lib, g.SL.library = sl_lib,
+       gbound = G_BOUND, family = family)
+}
 
-cat("\n================= TMLE RESULTS =================\n")
-cat("ATE (psi)      =", round(psi, 3), "kg\n")
-cat("Standard error =", round(se, 3), "kg\n")
-cat("95% CI         = [", round(ci[1], 3), ",", round(ci[2], 3), "] kg\n")
+# Wald 95% CI from an influence function D. With log_scale = TRUE, est is on the
+# log scale, and the estimate and its limits are returned exponentiated.
+wald_ci <- function(est, D, log_scale) {
+  se  <- sqrt(var(D) / length(D))
+  z   <- qnorm(0.975)
+  out <- c(est = est, lower = est - z * se, upper = est + z * se)
+  if (log_scale) out <- exp(out)
+  c(out, se = se)
+}
 
-# ---------------------------------------------------------------------------
-# 5. Positivity check (distribution of the estimated propensity score)
-# ---------------------------------------------------------------------------
-g <- fit$g$g1W
-cat("\nPropensity P(A=1|W): min =", round(min(g), 4),
-    " max =", round(max(g), 4), " mean =", round(mean(g), 4), "\n")
-cat("Fraction with g < 0.025 (after truncation):", round(mean(g < 0.025), 4), "\n")
-cat("(extreme values of g produce huge weights and unstable variance)\n")
-
-# ---------------------------------------------------------------------------
-# 6. Super Learner ensemble weights (justification of Super Learner)
-# ---------------------------------------------------------------------------
-cat("\nSuper Learner weights for the outcome model (Q):\n")
-print(round(fit$Qinit$coef, 4))
-cat("\nSuper Learner weights for the propensity model (g):\n")
-print(round(fit$g$coef, 4))
-
-# ---------------------------------------------------------------------------
-# 7. Sensitivity analysis: E-value (unmeasured confounding)
-# ---------------------------------------------------------------------------
-# Approximation for a continuous outcome: d = ATE / SD(outcome);
-# RR ~ exp(0.91 * d)  (Chinn 2000; Mathur & VanderWeele; Linden et al. 2020)
-# E-value = RR + sqrt(RR * (RR - 1))   (VanderWeele & Ding 2017)
+# E-value of a risk ratio >= 1 (VanderWeele & Ding 2017)
 evalue <- function(rr) rr + sqrt(rr * (rr - 1))
 
-sd_y   <- sd(d$wt82_71)
-d_pt   <- psi / sd_y
-rr_pt  <- exp(0.91 * d_pt)
-e_pt   <- evalue(rr_pt)
+# ---------------------------------------------------------------------------
+# 4. ATE: weight change in kg
+# ---------------------------------------------------------------------------
+fit_ate <- fit_tmle(Y, family = "gaussian")
 
-d_ci   <- ci[1] / sd_y          # CI bound closest to the null
-rr_ci  <- exp(0.91 * d_ci)
-e_ci   <- evalue(rr_ci)
+ate    <- fit_ate$estimates$ATE$psi
+ate_se <- sqrt(fit_ate$estimates$ATE$var.psi)    # influence-function SE
+ate_ci <- fit_ate$estimates$ATE$CI
 
-cat("\n================= SENSITIVITY ANALYSIS =================\n")
-cat("Cohen d (standardised) =", round(d_pt, 3), "\n")
-cat("E-value (point estimate):", round(e_pt, 2), "\n")
-cat("E-value (CI bound closest to null):", round(e_ci, 2), "\n")
-cat("Interpretation: an unmeasured confounder would need to be associated with\n")
-cat("both the exposure and the outcome by a risk ratio of ~", round(e_pt, 2),
-    "\n(each, conditional on the measured covariates) to fully explain away the effect.\n")
+cat("\n--- ATE (kg) ---\n")
+cat(sprintf("ATE = %.3f, SE = %.3f, 95%% CI = (%.3f, %.3f)\n",
+            ate, ate_se, ate_ci[1], ate_ci[2]))
 
 # ---------------------------------------------------------------------------
-# 8. The [0,1] rescaling of a bounded continuous outcome (ATE only)
+# 5. Positivity and Super Learner weights
 # ---------------------------------------------------------------------------
-# Y^s = (Y - a) / (b - a). The ATE and its SE return to kg when multiplied by
-# (b - a). The seed is reset so that the fit matches section 3.
-# RR and OR are estimated for a binary outcome in tmle_rr_binary_example.R.
-set.seed(20261219)
-a <- min(d$wt82_71); b <- max(d$wt82_71)
-Ys <- (d$wt82_71 - a) / (b - a)
-fit_s <- tmle(Y = Ys, A = d$qsmk, W = d[, Wvars, drop = FALSE],
-              Q.SL.library = sl_lib, g.SL.library = sl_lib,
-              gbound = 0.025, family = "gaussian")
-psi_s <- fit_s$estimates$ATE$psi
-se_s  <- sqrt(fit_s$estimates$ATE$var.psi)
-cat("\nOutcome range [", a, ",", b, "]\n")
-cat("Scaled ATE =", round(psi_s, 5), " SE =", round(se_s, 5), "\n")
-cat("Back in kg: ATE =", round(psi_s * (b - a), 3),
-    " SE =", round(se_s * (b - a), 3), "\n")
+# Values of g near 0 or 1 give very large weights and an unstable variance.
+g1 <- fit_ate$g$g1W
+
+cat("\n--- Positivity: estimated P(A = 1 | W) ---\n")
+cat(sprintf("min = %.4f, mean = %.4f, max = %.4f; at the truncation bounds: %d\n",
+            min(g1), mean(g1), max(g1),
+            sum(g1 <= G_BOUND | g1 >= 1 - G_BOUND)))
+
+sl_weights <- data.frame(learner = sl_lib,
+                         Q       = unname(fit_ate$Qinit$coef),
+                         g       = unname(fit_ate$g$coef))
+
+cat("\n--- Super Learner weights ---\n")
+print(sl_weights, digits = 3, row.names = FALSE)
 
 # ---------------------------------------------------------------------------
-# 9. Save results and environment
+# 6. ATE on the [0, 1] scale
 # ---------------------------------------------------------------------------
-outdir <- "output"
-if (!dir.exists(outdir)) dir.create(outdir)
+# With Ys = (Y - lo) / (hi - lo), the ATE and its SE return to kg when they are
+# multiplied by (hi - lo). This holds for the ATE only: the RR and the OR of a
+# rescaled outcome depend on lo and hi, so section 7 uses a binary outcome.
+lo <- min(Y); hi <- max(Y)
+fit_scaled <- fit_tmle((Y - lo) / (hi - lo), family = "gaussian")
 
-res <- data.frame(
-  parameter      = "ATE (qsmk on wt82_71)",
-  N              = n,
-  n_exposed      = sum(d$qsmk == 1),
-  n_unexposed    = sum(d$qsmk == 0),
-  crude_kg       = round(crude, 4),
-  ATE_kg         = round(psi, 4),
-  SE_kg          = round(se, 4),
-  CI_lower       = round(ci[1], 4),
-  CI_upper       = round(ci[2], 4),
-  g_min          = round(min(g), 4),
-  g_max          = round(max(g), 4),
-  cohen_d        = round(d_pt, 4),
-  Evalue_point   = round(e_pt, 4),
-  Evalue_CI      = round(e_ci, 4)
+ate_scaled <- fit_scaled$estimates$ATE$psi
+se_scaled  <- sqrt(fit_scaled$estimates$ATE$var.psi)
+
+cat("\n--- ATE on the [0, 1] scale ---\n")
+cat(sprintf("Outcome range: (%.3f, %.3f) kg\n", lo, hi))
+cat(sprintf("Scaled ATE = %.5f, SE = %.5f; back in kg: ATE = %.3f, SE = %.3f\n",
+            ate_scaled, se_scaled, ate_scaled * (hi - lo), se_scaled * (hi - lo)))
+
+# ---------------------------------------------------------------------------
+# 7. RD, RR and OR: weight gain of 10 kg or more
+# ---------------------------------------------------------------------------
+fit_bin <- fit_tmle(gain10, family = "binomial")
+
+# targeted predictions and counterfactual risks
+g1_bin <- fit_bin$g$g1W
+Q0s    <- fit_bin$Qstar[, 1]
+Q1s    <- fit_bin$Qstar[, 2]
+psi1   <- mean(Q1s)
+psi0   <- mean(Q0s)
+
+# influence functions of psi1 and psi0 (their means should be 0)
+D1 <- A / g1_bin * (gain10 - Q1s) + Q1s - psi1
+D0 <- (1 - A) / (1 - g1_bin) * (gain10 - Q0s) + Q0s - psi0
+
+# delta method: influence functions of the RD, log RR and log OR
+rr_or <- rbind(
+  RD = wald_ci(psi1 - psi0, D1 - D0, log_scale = FALSE),
+  RR = wald_ci(log(psi1 / psi0), D1 / psi1 - D0 / psi0, log_scale = TRUE),
+  OR = wald_ci(qlogis(psi1) - qlogis(psi0),
+               D1 / (psi1 * (1 - psi1)) - D0 / (psi0 * (1 - psi0)),
+               log_scale = TRUE)
 )
-write.csv(res, file = file.path(outdir, "results_TMLE.csv"), row.names = FALSE)
 
-sink(file = file.path(outdir, "results_TMLE.txt"))
-cat("TMLE + Super Learner: ATE of quitting smoking on weight change (NHEFS)\n")
-cat("===========================================================================\n")
-cat("N =", n, "\n")
-cat("ATE =", round(psi, 3), "kg; SE =", round(se, 3),
-    "; 95% CI = [", round(ci[1], 3), ",", round(ci[2], 3), "] kg\n")
-cat("Crude difference =", round(crude, 3), "kg\n")
-cat("Propensity g: min =", round(min(g), 4), " max =", round(max(g), 4), "\n")
-cat("Weights Q:", paste(names(fit$Qinit$coef), round(fit$Qinit$coef, 4),
-                      sep = "=", collapse = "  "), "\n")
-cat("Weights g:", paste(names(fit$g$coef), round(fit$g$coef, 4),
-                      sep = "=", collapse = "  "), "\n")
-cat("E-value (point) =", round(e_pt, 2), "; E-value (CI) =", round(e_ci, 2), "\n")
-sink()
+# the same estimands as reported by the tmle package
+pkg <- t(sapply(fit_bin$estimates[c("ATE", "RR", "OR")],
+                function(e) c(est = e$psi, lower = e$CI[1], upper = e$CI[2])))
+rownames(pkg) <- rownames(rr_or)
 
-writeLines(capture.output(sessionInfo()),
-           file.path(outdir, "sessionInfo.txt"))
+cat(sprintf("\n--- Weight gain of %d kg or more ---\n", GAIN_KG))
+cat(sprintf("Risk if all quit = %.4f, risk if none quit = %.4f\n", psi1, psi0))
+cat(sprintf("Mean influence function: D1 = %.1e, D0 = %.1e\n", mean(D1), mean(D0)))
+cat("\nBy hand (se is on the log scale for RR and OR):\n")
+print(round(rr_or, 4))
+cat("\ntmle package:\n")
+print(round(pkg, 4))
 
-cat("\nResults saved in", outdir, "\n")
+# ---------------------------------------------------------------------------
+# 8. Sensitivity to unmeasured confounding: E-values
+# ---------------------------------------------------------------------------
+# Continuous outcome: with delta = ATE / SD(Y), RR is approximated by
+# exp(0.91 * delta) (Chinn 2000; Linden et al. 2020). Binary outcome: the RR is
+# used directly. The second value of each pair refers to the lower CI limit,
+# the one closest to the null.
+delta <- ate / sd(Y)
+
+evalues <- data.frame(
+  outcome = c("Weight change (kg)", sprintf("Weight gain >= %d kg", GAIN_KG)),
+  RR      = c(exp(0.91 * delta), rr_or["RR", "est"]),
+  E_point = c(evalue(exp(0.91 * delta)), evalue(rr_or["RR", "est"])),
+  E_lower = c(evalue(exp(0.91 * ate_ci[1] / sd(Y))), evalue(rr_or["RR", "lower"]))
+)
+
+cat("\n--- E-values ---\n")
+cat(sprintf("Standardised ATE = %.3f\n", delta))
+print(evalues, digits = 3, row.names = FALSE)
+
+# ---------------------------------------------------------------------------
+# 9. Save
+# ---------------------------------------------------------------------------
+summ <- data.frame(
+  estimand = c("ATE (kg)", rownames(rr_or)),
+  outcome  = evalues$outcome[c(1, 2, 2, 2)],
+  crude    = c(crude_ate, mean(gain10[A == 1]) - mean(gain10[A == 0]), crude_rr,
+               exp(qlogis(mean(gain10[A == 1])) - qlogis(mean(gain10[A == 0])))),
+  est      = c(ate, rr_or[, "est"]),
+  se       = c(ate_se, rr_or[, "se"]),       # log scale for RR and OR
+  lower    = c(ate_ci[1], rr_or[, "lower"]),
+  upper    = c(ate_ci[2], rr_or[, "upper"]),
+  E_point  = c(evalues$E_point[1], NA, evalues$E_point[2], NA),
+  E_lower  = c(evalues$E_lower[1], NA, evalues$E_lower[2], NA)
+)
+
+saveRDS(list(fit_ate = fit_ate, fit_scaled = fit_scaled, fit_bin = fit_bin,
+             sl_weights = sl_weights, summary = summ),
+        file = file.path(out_dir, "analysis_raw.rds"))
+write.csv(summ, file = file.path(out_dir, "analysis_summary.csv"), row.names = FALSE)
+write.csv(sl_weights, file = file.path(out_dir, "analysis_sl_weights.csv"), row.names = FALSE)
+writeLines(capture.output(sessionInfo()), file.path(out_dir, "sessionInfo.txt"))
+
+cat(sprintf("\nSaved outputs to %s/\n", out_dir))

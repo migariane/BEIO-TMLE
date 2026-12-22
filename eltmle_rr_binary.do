@@ -1,6 +1,6 @@
 * TMLE risk ratio and odds ratio for a binary outcome (NHEFS), eltmle 4.0.4.
 * gain10 = 1 if weight gain 1971-1982 was 10 kg or more.
-* Mirrors tmle_rr_binary_example.R
+* Mirrors section 7 of tmle_analysis.R
 version 15.1
 clear all
 set more off

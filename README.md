@@ -14,8 +14,7 @@ This repository has the code and data to reproduce every result in the article.
 
 | File | Description |
 | --- | --- |
-| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, E-value and the [0,1] rescaling |
-| `tmle_rr_binary_example.R` | R: risk ratio and odds ratio for a weight gain of 10 kg or more, with the influence functions by hand |
+| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
 | `eltmle_nhefs.do` | Stata: ATE with the `eltmle` module |
 | `eltmle_rr_binary.do` | Stata: risk ratio and odds ratio with `eltmle` |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
@@ -36,7 +35,8 @@ automatically:
 
 ## Software requirements
 
-- **R:** `tmle`, `SuperLearner`, `causaldata` (all on CRAN).
+- **R:** `tmle`, `SuperLearner`, `glmnet`, `ranger` and `causaldata` for the analysis;
+  `ggplot2` and `dplyr` for the simulation (all on CRAN).
 - **Stata:** `eltmle` (≥ 4.0.4, `github install migariane/eltmle`) and
   `causaldata` (`ssc install causaldata`).
 
@@ -45,8 +45,7 @@ automatically:
 R:
 
 ```r
-source("tmle_analysis.R")            # ATE
-source("tmle_rr_binary_example.R")   # RR and OR
+source("tmle_analysis.R")   # ATE, RR, OR and E-values
 ```
 
 Stata:
@@ -65,6 +64,8 @@ Simulation:
 source("tmle_simulation.R")
 ```
 
+Both R scripts print their results and save them in `_outputs/`.
+
 ## Main result
 
 The average treatment effect (ATE) of quitting smoking on weight change is
@@ -73,7 +74,7 @@ library (95% CI 2.38 to 4.30), as in the article.
 
 ## Relative measures (RR and OR)
 
-`tmle_rr_binary_example.R` and `eltmle_rr_binary.do` estimate the risk ratio and
+`tmle_analysis.R` (section 7) and `eltmle_rr_binary.do` estimate the risk ratio and
 the odds ratio for a binary outcome: a weight gain of 10 kg or more. The R script
 also computes the influence functions of log RR and log OR by hand and builds the
 95% CI on the log scale.
