@@ -9,7 +9,8 @@
 #   DGP     : W1, W2 ~ N(0,1); A ~ Bernoulli(logit = -0.5 + 0.8 W1 + 0.8 W2);
 #             Y ~ Bernoulli(logit = -2.6 + 1.3 A + 0.6 W1 + 0.6 W2).
 #   Estimand: log RR and log OR of psi1 = E[Y(1)] and psi0 = E[Y(0)]
-#             (marginal), computed by numerical integration.
+#             (marginal), computed by g-computation in a very
+#             large simulated population.
 #   Methods : manual TMLE with the two-parameter fluctuation, as in the tmle and
 #             eltmle packages; 4 misspecification scenarios. The plug-in
 #             (g-computation) estimator is the comparator.
@@ -22,10 +23,11 @@
 # ---------------------------------------------------------------------------
 # 1. Setup
 # ---------------------------------------------------------------------------
-set.seed(20261222)               # seed once at top (YYYYMMDD)
+SEED  <- 20261222                # YYYYMMDD; the population uses SEED + 1
 
 N_REP <- 5000                    # Monte Carlo replicates
 n     <- 1000                    # sample size per replicate
+N_POP <- 1e7                     # population size for the true RR and OR
 Z     <- qnorm(0.975)
 
 out_dir <- "_outputs"
@@ -34,27 +36,38 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 b0 <- -2.6; bA <- 1.3; bW <- 0.6 # outcome model
 
 # ---------------------------------------------------------------------------
-# 2. Data-generating process and true values
+# 2. Data-generating process
 # ---------------------------------------------------------------------------
+# true risk P(Y = 1 | A = a, W1, W2)
+outcome_risk <- function(a, W1, W2) plogis(b0 + bA * a + bW * W1 + bW * W2)
+
 generate_data <- function(n) {
   W1 <- rnorm(n)
   W2 <- rnorm(n)
   A  <- rbinom(n, 1, plogis(-0.5 + 0.8 * W1 + 0.8 * W2))
-  Y  <- rbinom(n, 1, plogis(b0 + bA * A + bW * W1 + bW * W2))
+  Y  <- rbinom(n, 1, outcome_risk(A, W1, W2))
   data.frame(W1 = W1, W2 = W2, A = A, Y = Y)
 }
 
-# W1 + W2 ~ N(0, 2), so each marginal risk is a one-dimensional integral
-true_risk <- function(a) {
-  integrate(function(u) plogis(b0 + bA * a + bW * u) * dnorm(u, sd = sqrt(2)),
-            -Inf, Inf, rel.tol = 1e-10)$value
+# ---------------------------------------------------------------------------
+# 3. Population RR and OR (truth), independent of the estimator
+# ---------------------------------------------------------------------------
+# G-computation over a very large population: everybody has A = 1, then A = 0,
+# and the true risks are averaged: psi1 = E[Y(1)], psi0 = E[Y(0)].
+compute_population_risks <- function(n_pop = N_POP) {
+  W1 <- rnorm(n_pop)
+  W2 <- rnorm(n_pop)
+  c(psi1 = mean(outcome_risk(1, W1, W2)),    # risk under A = 1
+    psi0 = mean(outcome_risk(0, W1, W2)))    # risk under A = 0 (same people)
 }
-psi1  <- true_risk(1)
-psi0  <- true_risk(0)
+set.seed(SEED + 1)
+pop   <- compute_population_risks()
+psi1  <- pop[["psi1"]]
+psi0  <- pop[["psi0"]]
 truth <- c(logRR = log(psi1 / psi0), logOR = qlogis(psi1) - qlogis(psi0))
 
 # ---------------------------------------------------------------------------
-# 3. Estimator: manual TMLE (binary outcome, two-parameter fluctuation)
+# 4. Estimator: manual TMLE (binary outcome, two-parameter fluctuation)
 # ---------------------------------------------------------------------------
 bound <- function(p) pmin(pmax(p, 1e-6), 1 - 1e-6)
 
@@ -108,7 +121,7 @@ scenarios <- data.frame(
 )
 
 # ---------------------------------------------------------------------------
-# 4. Run
+# 5. Run
 # ---------------------------------------------------------------------------
 run_replicate <- function() {
   d  <- generate_data(n)
@@ -119,10 +132,11 @@ run_replicate <- function() {
 }
 
 if (!exists("SKIP_RUN")) {
+  set.seed(SEED)
   sims <- replicate(N_REP, run_replicate())      # scenario x result x replicate
 
   # -------------------------------------------------------------------------
-  # 5. Summarise and save
+  # 6. Summarise and save
   # -------------------------------------------------------------------------
   summarise_one <- function(s, m) {
     est <- sims[s, paste0("log", m), ]
@@ -140,8 +154,9 @@ if (!exists("SKIP_RUN")) {
   summ <- do.call(rbind, lapply(c("RR", "OR"), function(m)
     do.call(rbind, lapply(seq_len(nrow(scenarios)), summarise_one, m = m))))
 
-  cat(sprintf("True risks: %.4f and %.4f; RR = %.3f, OR = %.3f\n",
-              psi1, psi0, exp(truth[["logRR"]]), exp(truth[["logOR"]])))
+  cat(sprintf("Population risks (g-computation, n = %s): %.4f and %.4f; RR = %.3f, OR = %.3f\n",
+              format(N_POP, big.mark = ",", scientific = FALSE), psi1, psi0,
+              exp(truth[["logRR"]]), exp(truth[["logOR"]])))
   print(summ, digits = 3, row.names = FALSE)
   write.csv(summ, file.path(out_dir, "simulation_binary_summary.csv"), row.names = FALSE)
   cat(sprintf("\nSaved outputs to %s/\n", out_dir))

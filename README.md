@@ -8,7 +8,8 @@ Replication code for the article
 
 by Miguel Ángel Luque-Fernández (Universidad de Granada).
 
-This repository has the code and data to reproduce every result in the article.
+This repository has the code and data to reproduce the tables, the simulations and the main results of the article. The supporting
+checks quoted in the text on covariate coding, seeds and repeated sample splits are not included.
 
 ## Contents
 
@@ -36,7 +37,7 @@ and distributed with the `causaldata` package:
 ## Software requirements
 
 - **R:** `tmle`, `SuperLearner`, `glmnet`, `ranger` and `causaldata` for the analysis;
-  `ggplot2` and `dplyr` for the simulation (all on CRAN).
+  `ggplot2` and `dplyr` for the simulations (all on CRAN).
 - **Stata:** `eltmle` (4.0.4 of 22 December 2026 or later, `github install migariane/eltmle`; update earlier copies), which calls R, and
   `causaldata` (`ssc install causaldata`) only if `nhefs.dta` is not available.
 
