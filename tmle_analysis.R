@@ -66,6 +66,13 @@ cat("\nWeight change (kg) by exposure group:\n")
 print(t(sapply(split(Y, A), function(y) c(n = length(y), mean = mean(y), sd = sd(y)))),
       digits = 4)
 cat(sprintf("Crude difference: %.3f kg\n", crude_ate))
+
+# Age alone explains part of the confounding: quitters were older, and older
+# participants gained less weight. Linear regression on exposure and age.
+age_diff <- mean(W$age[A == 1]) - mean(W$age[A == 0])
+age_adj  <- unname(coef(lm(Y ~ A + W$age))["A"])
+cat(sprintf("Quitters minus non-quitters, mean age: %.1f years\n", age_diff))
+cat(sprintf("Difference in weight change adjusted for age only: %.3f kg\n", age_adj))
 cat(sprintf("\nWeight gain of %d kg or more: %d of %d quitters (%.1f%%), %d of %d non-quitters (%.1f%%)\n",
             GAIN_KG,
             sum(gain10[A == 1]), sum(A == 1), 100 * mean(gain10[A == 1]),

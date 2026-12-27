@@ -15,7 +15,7 @@ checks quoted in the text on covariate coding, seeds and repeated sample splits 
 
 | File | Description |
 | --- | --- |
-| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
+| `tmle_analysis.R` | R analysis with the `tmle` package and Super Learner: crude and age-adjusted differences, ATE, positivity, [0,1] rescaling, risk ratio and odds ratio for a weight gain of 10 kg or more (influence functions by hand), and E-values |
 | `eltmle_analysis.do` | Stata counterpart of `tmle_analysis.R` with the `eltmle` module, two Super Learner libraries and their cross-validated versions (`cvtmle`, `cvtmleglsrf`): ATE, covariate balance, positivity plot, risk ratio and odds ratio |
 | `tmle_simulation.R` | Monte Carlo simulation of TMLE double robustness |
 | `simulation_double_robustness.pdf` | Figure from the simulation (bias by scenario) |
